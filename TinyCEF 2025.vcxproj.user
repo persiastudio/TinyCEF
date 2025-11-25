@@ -1,0 +1,8 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="Current" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <LocalDebuggerCommand>"C:\ProgramData\GameMakerStudio2\Cache\runtimes\runtime-2024.14.0.251\windows\x64\Runner.exe"</LocalDebuggerCommand>
+    <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
+    <LocalDebuggerCommandArguments>--game "C:\Users\gabri\AppData\Local\GameMakerStudio2\GMS2TEMP\TinyBox_641EE98F_VM\TinyBox.win"</LocalDebuggerCommandArguments>
+  </PropertyGroup>
+</Project>
