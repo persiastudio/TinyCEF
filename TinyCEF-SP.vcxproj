@@ -20,6 +20,10 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="tinycef-sp.cpp" />
+    <ClCompile Include="..\TinyCEF 2025\tinycef_app.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\TinyCEF 2025\tinycef_app.h" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <VCProjectVersion>17.0</VCProjectVersion>
@@ -117,9 +121,9 @@
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>NDEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>NDEBUG;_CONSOLE;NOMINMAX;WIN32_LEAN_AND_MEAN;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-      <AdditionalIncludeDirectories>E:\Área de Trabalho\cef_binary_142.0.14+gceaf578+chromium-142.0.7444.163_windows64;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>E:\Área de Trabalho\cef_binary_142.0.14+gceaf578+chromium-142.0.7444.163_windows64;E:\Área de Trabalho\cef_binary_142.0.14+gceaf578+chromium-142.0.7444.163_windows64\include;..\TinyCEF 2025;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp17</LanguageStandard>
     </ClCompile>
     <Link>

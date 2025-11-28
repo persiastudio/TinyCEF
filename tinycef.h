@@ -1,51 +1,41 @@
+// tinycef.h
 #pragma once
+
+#ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
+#endif
+
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
 #include <Windows.h>
 #include <stdint.h>
-#include <stddef.h>
 
-#ifdef _WIN32
-#define DLL_EXPORT extern "C" __declspec(dllexport)
+#ifdef TINYCEF_EXPORTS
+#define TINYCEF_API __declspec(dllexport)
 #else
-#define DLL_EXPORT extern "C"
+#define TINYCEF_API __declspec(dllimport)
 #endif
 
-// ==============================================================
-// TinyCEF API — com assinaturas compatíveis com tinycef.cpp
-// ==============================================================
+extern "C"
+{
+    // Init / Shutdown
+    TINYCEF_API double tinycef_init(double width, double height);
+    TINYCEF_API double tinycef_load_url(const char* url);
+    TINYCEF_API double tinycef_set_target_buffer(void* dst);
+    TINYCEF_API double tinycef_copy_frame(double maxSize);
+    TINYCEF_API double tinycef_frame_ready();
+    TINYCEF_API double tinycef_do_message_loop_work();
+    TINYCEF_API double tinycef_shutdown();
 
-// Inicializa: agora só recebe width e height como double
-DLL_EXPORT double tinycef_init(double width, double height);
+    // Mouse
+    TINYCEF_API double tinycef_mouse_move(double x, double y);
+    TINYCEF_API double tinycef_mouse_down(double x, double y, double button);
+    TINYCEF_API double tinycef_mouse_up(double x, double y, double button);
+    TINYCEF_API double tinycef_mouse_wheel(double x, double y, double delta);
 
-// Navega para uma URL wide-string
-DLL_EXPORT double tinycef_load_url(const wchar_t* url);
-
-// Copia o frame para memória do GameMaker
-DLL_EXPORT double tinycef_copy_to_memory(double dst_ptr, double maxSize);
-
-// Retorna 1 se há frame pronto
-DLL_EXPORT double tinycef_frame_ready();
-
-// Executa loop interno do CEF
-DLL_EXPORT double tinycef_do_message_loop_work();
-
-// Encerra tudo
-DLL_EXPORT double tinycef_shutdown();
-
-// ==========================
-// MOUSE
-// ==========================
-DLL_EXPORT double tinycef_mouse_move(double x, double y);
-DLL_EXPORT double tinycef_mouse_down(double x, double y, double button);
-DLL_EXPORT double tinycef_mouse_up(double x, double y, double button);
-DLL_EXPORT double tinycef_mouse_wheel(double x, double y, double delta);
-
-// ==========================
-// TECLADO
-// ==========================
-DLL_EXPORT double tinycef_key_down(double key_code);
-DLL_EXPORT double tinycef_key_up(double key_code);
-DLL_EXPORT double tinycef_char(double char_code);
+    // Keyboard
+    TINYCEF_API double tinycef_key_down(double key);
+    TINYCEF_API double tinycef_key_up(double key);
+    TINYCEF_API double tinycef_char(double code);
+}

@@ -1,248 +1,476 @@
+﻿// tinycef.cpp
+#ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
+#endif
+
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
 #include <Windows.h>
+#include <string>
+#include <sstream>
 
 #include "tinycef.h"
 #include "tinycef_app.h"
 #include "tinycef_client.h"
 #include "tinycef_bridge.h"
-
 #include "include/cef_app.h"
 #include "include/cef_browser.h"
 #include "include/cef_command_line.h"
-#include "include/wrapper/cef_helpers.h"
 
-#include <string>
-
-// =======================================================
-// Globais
-// =======================================================
-static CefRefPtr<TinyCEFClient> g_client = nullptr;
-static CefRefPtr<CefBrowser> g_browser = nullptr;
-static bool g_initialized = false;
-
-// =======================================================
-// Caminho do Subprocesso
-// =======================================================
-static std::wstring GetSubprocessPath()
+// Helper para debug no DebugView
+static void DebugLog(const char* message)
 {
-    wchar_t module_path[MAX_PATH];
-    GetModuleFileNameW(NULL, module_path, MAX_PATH);
-
-    std::wstring dir = module_path;
-    size_t pos = dir.find_last_of(L"\\/");
-    if (pos != std::wstring::npos)
-        dir = dir.substr(0, pos);
-
-    return dir + L"\\TinyCEF-SP.exe";
+    OutputDebugStringA(message);
+    OutputDebugStringA("\n");
 }
 
-// =======================================================
-// tinycef_init
-// =======================================================
-DLL_EXPORT double tinycef_init(double width, double height)
+static void DebugLogFormat(const char* format, ...)
 {
-    if (g_initialized)
-        return 1;
+    char buffer[512];
+    va_list args;
+    va_start(args, format);
+    vsnprintf(buffer, sizeof(buffer), format, args);
+    va_end(args);
+    DebugLog(buffer);
+}
 
-    CefMainArgs main_args(GetModuleHandle(NULL));
+// Estado global
+static CefRefPtr<TinyCEFClient> g_client;
+static CefRefPtr<CefBrowser> g_browser;
+static bool g_initialized = false;
+static int g_width = 0;
+static int g_height = 0;
+static void* g_target_buffer = nullptr;  // Buffer de destino
+static bool g_lmb_down = false;
 
-    int exit_code = CefExecuteProcess(main_args, nullptr, nullptr);
-    if (exit_code >= 0)
-        return exit_code;
 
-    CefSettings settings = {};
-    settings.no_sandbox = true;
-    settings.windowless_rendering_enabled = true;
-    settings.external_message_pump = false;
-
-    std::wstring sp = GetSubprocessPath();
-    CefString(&settings.browser_subprocess_path).FromWString(sp);
-
-    // =======================================================
-    // FLAGS CEF � GPU OFF
-    // =======================================================
+extern "C"
+{
+    TINYCEF_API double tinycef_init(double width, double height)
     {
-        CefRefPtr<CefCommandLine> cmd = CefCommandLine::GetGlobalCommandLine();
+        DebugLog("[TinyCEF] tinycef_init - Iniciando...");
 
-        cmd->AppendSwitch("disable-gpu");
-        cmd->AppendSwitch("disable-gpu-compositing");
-        cmd->AppendSwitch("disable-gpu-vsync");
-        cmd->AppendSwitch("disable-software-rasterizer");
+        if (g_initialized)
+        {
+            DebugLog("[TinyCEF] tinycef_init - Já inicializado, ignorando");
+            return 1.0;
+        }
 
-        cmd->AppendSwitchWithValue("force-device-scale-factor", "1");
-        cmd->AppendSwitch("enable-begin-frame-scheduling");
+        g_width = static_cast<int>(width);
+        g_height = static_cast<int>(height);
+
+        DebugLogFormat("[TinyCEF] tinycef_init - Dimensões: %dx%d", g_width, g_height);
+
+        // Obter caminho da DLL (não do executável!)
+        char dllPath[MAX_PATH];
+        HMODULE hModule = NULL;
+
+        // Pega o handle desta DLL
+        if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+            (LPCSTR)&tinycef_init,
+            &hModule))
+        {
+            GetModuleFileNameA(hModule, dllPath, MAX_PATH);
+        }
+        else
+        {
+            // Fallback: tentar pegar pelo nome da DLL
+            hModule = GetModuleHandleA("TinyCEF.dll");
+            if (hModule)
+            {
+                GetModuleFileNameA(hModule, dllPath, MAX_PATH);
+            }
+            else
+            {
+                DebugLog("[TinyCEF] tinycef_init - ERRO: Não foi possível localizar a DLL!");
+                return 0.0;
+            }
+        }
+
+        std::string dllDir = dllPath;
+        size_t lastSlash = dllDir.find_last_of("\\/");
+        if (lastSlash != std::string::npos)
+            dllDir = dllDir.substr(0, lastSlash);
+
+        DebugLogFormat("[TinyCEF] tinycef_init - Diretório da DLL: %s", dllDir.c_str());
+
+        // Caminho do subprocesso (mesma pasta da DLL)
+        std::string subprocPath = dllDir + "\\TinyCEF-SP.exe";
+        DebugLogFormat("[TinyCEF] tinycef_init - Subprocesso: %s", subprocPath.c_str());
+
+        // Verificar se o subprocesso existe
+        DWORD attrs = GetFileAttributesA(subprocPath.c_str());
+        if (attrs == INVALID_FILE_ATTRIBUTES)
+        {
+            DebugLog("[TinyCEF] tinycef_init - ERRO: TinyCEF-SP.exe não encontrado!");
+            return 0.0;
+        }
+
+        // Inicializar CEF
+        CefMainArgs main_args(GetModuleHandle(nullptr));
+
+        CefSettings settings;
+        settings.no_sandbox = true;
+        settings.windowless_rendering_enabled = true;
+        settings.multi_threaded_message_loop = false;
+        settings.log_severity = LOGSEVERITY_DISABLE;
+
+        // Configurar subprocesso
+        CefString(&settings.browser_subprocess_path).FromString(subprocPath);
+
+        // Configurar cache (mesma pasta da DLL)
+        std::string cachePath = dllDir + "\\cef_cache";
+        CefString(&settings.cache_path).FromString(cachePath);
+
+        DebugLog("[TinyCEF] tinycef_init - Criando TinyCEFApp...");
+        CefRefPtr<TinyCEFApp> app = new TinyCEFApp();
+
+        DebugLog("[TinyCEF] tinycef_init - Chamando CefInitialize...");
+        if (!CefInitialize(main_args, settings, app, nullptr))
+        {
+            DebugLog("[TinyCEF] tinycef_init - ERRO: CefInitialize falhou!");
+            return 0.0;
+        }
+
+        DebugLog("[TinyCEF] tinycef_init - CEF inicializado com sucesso");
+
+        // Criar cliente
+        DebugLog("[TinyCEF] tinycef_init - Criando TinyCEFClient...");
+        g_client = new TinyCEFClient(g_width, g_height);
+
+        // Configurar browser
+        CefWindowInfo window_info;
+        window_info.SetAsWindowless(nullptr);
+
+        CefBrowserSettings browser_settings;
+        browser_settings.windowless_frame_rate = 60;
+
+        DebugLog("[TinyCEF] tinycef_init - Criando browser...");
+        g_browser = CefBrowserHost::CreateBrowserSync(
+            window_info,
+            g_client,
+            "about:blank",
+            browser_settings,
+            nullptr,
+            nullptr
+        );
+
+        if (!g_browser)
+        {
+            DebugLog("[TinyCEF] tinycef_init - ERRO: Falha ao criar browser!");
+            CefShutdown();
+            return 0.0;
+        }
+
+        DebugLog("[TinyCEF] tinycef_init - Browser criado com sucesso");
+        g_initialized = true;
+
+        DebugLog("[TinyCEF] tinycef_init - Inicialização completa!");
+        return 1.0;
     }
 
-    CefInitialize(main_args, settings, new TinyCEFApp(), nullptr);
+    TINYCEF_API double tinycef_load_url(const char* url)
+    {
+        DebugLogFormat("[TinyCEF] tinycef_load_url - URL: %s", url ? url : "(null)");
 
-    // Cria client
-    g_client = new TinyCEFClient((int)width, (int)height);
+        if (!g_initialized || !g_browser)
+        {
+            DebugLog("[TinyCEF] tinycef_load_url - ERRO: CEF não inicializado");
+            return 0.0;
+        }
 
-    CefBrowserSettings bset = {};
-    bset.windowless_frame_rate = 120; // <<< TinyBox OS usa 120 FPS
+        if (!url || strlen(url) == 0)
+        {
+            DebugLog("[TinyCEF] tinycef_load_url - ERRO: URL inválida");
+            return 0.0;
+        }
 
-    CefWindowInfo info;
-    info.SetAsWindowless(NULL);
+        CefRefPtr<CefFrame> frame = g_browser->GetMainFrame();
+        if (!frame)
+        {
+            DebugLog("[TinyCEF] tinycef_load_url - ERRO: Frame principal não disponível");
+            return 0.0;
+        }
 
-    // OBS: URL vazia � TBOS chamar� tinycef_load_url() depois
-    CefBrowserHost::CreateBrowserSync(
-        info,
-        g_client,
-        "",        // <<< SEM URL FIXA
-        bset,
-        nullptr,
-        nullptr
-    );
+        frame->LoadURL(url);
+        DebugLog("[TinyCEF] tinycef_load_url - URL carregada com sucesso");
+        return 1.0;
+    }
 
-    g_browser = g_client->GetBrowser();
-    g_initialized = true;
+    TINYCEF_API double tinycef_set_target_buffer(void* dst)
+    {
+        DebugLogFormat("[TinyCEF] tinycef_set_target_buffer - Buffer: %p", dst);
 
-    return 0;
-}
+        if (!dst)
+        {
+            DebugLog("[TinyCEF] tinycef_set_target_buffer - AVISO: Buffer nulo!");
+            g_target_buffer = nullptr;
+            return 0.0;
+        }
 
-// =======================================================
-// Navega��o
-// =======================================================
-DLL_EXPORT double tinycef_load_url(const wchar_t* url)
-{
-    if (g_browser)
-        g_browser->GetMainFrame()->LoadURL(url);
-    return 0;
-}
+        g_target_buffer = dst;
+        return 1.0;
+    }
 
-// =======================================================
-// C�pia de frame
-// =======================================================
-DLL_EXPORT double tinycef_copy_to_memory(double dst_ptr, double maxSize)
-{
-    return TinyCEFBridge_CopyFrame(
-        (uint8_t*)(uintptr_t)dst_ptr,
-        (size_t)maxSize
-    );
-}
+    TINYCEF_API double tinycef_copy_frame(double maxSize)
+    {
+        if (!g_initialized)
+        {
+            DebugLog("[TinyCEF] tinycef_copy_frame - ERRO: CEF não inicializado");
+            return 0.0;
+        }
 
-DLL_EXPORT double tinycef_frame_ready()
-{
-    return TinyCEFBridge_FrameReady();
-}
+        if (!g_target_buffer)
+        {
+            DebugLog("[TinyCEF] tinycef_copy_frame - ERRO: Buffer não configurado! Chame tinycef_set_target_buffer primeiro");
+            return 0.0;
+        }
 
-DLL_EXPORT double tinycef_do_message_loop_work()
-{
-    CefDoMessageLoopWork();
-    return 0;
-}
+        int copied = TinyCEFBridge_CopyFrame(static_cast<uint8_t*>(g_target_buffer), static_cast<size_t>(maxSize));
 
-// =======================================================
-// Shutdown
-// =======================================================
-DLL_EXPORT double tinycef_shutdown()
-{
-    if (g_browser)
-        g_browser->GetHost()->CloseBrowser(true);
+        if (copied)
+        {
+            DebugLog("[TinyCEF] tinycef_copy_frame - Frame copiado com sucesso");
+        }
 
-    CefShutdown();
-    g_initialized = false;
-    return 0;
-}
+        return static_cast<double>(copied);
+    }
 
-// =======================================================
-// Mouse
-// =======================================================
-DLL_EXPORT double tinycef_mouse_move(double x, double y)
-{
-    if (!g_browser) return 0;
+    TINYCEF_API double tinycef_frame_ready()
+    {
+        if (!g_initialized)
+            return 0.0;
 
-    CefMouseEvent ev;
-    ev.x = (int)x;
-    ev.y = (int)y;
+        int ready = TinyCEFBridge_FrameReady();
+        return static_cast<double>(ready);
+    }
 
-    g_browser->GetHost()->SendMouseMoveEvent(ev, false);
-    return 0;
-}
+    TINYCEF_API double tinycef_do_message_loop_work()
+    {
+        if (!g_initialized)
+            return 0.0;
 
-DLL_EXPORT double tinycef_mouse_down(double x, double y, double button)
-{
-    if (!g_browser) return 0;
+        CefDoMessageLoopWork();
+        return 1.0;
+    }
 
-    CefMouseEvent ev;
-    ev.x = (int)x;
-    ev.y = (int)y;
+    TINYCEF_API double tinycef_shutdown()
+    {
+        DebugLog("[TinyCEF] tinycef_shutdown - Iniciando shutdown...");
 
-    CefBrowserHost::MouseButtonType bt = MBT_LEFT;
-    if ((int)button == 1) bt = MBT_RIGHT;
-    if ((int)button == 2) bt = MBT_MIDDLE;
+        if (!g_initialized)
+        {
+            DebugLog("[TinyCEF] tinycef_shutdown - CEF não estava inicializado");
+            return 1.0;
+        }
 
-    g_browser->GetHost()->SendMouseClickEvent(ev, bt, false, 1);
-    return 0;
-}
+        if (g_browser)
+        {
+            DebugLog("[TinyCEF] tinycef_shutdown - Fechando browser...");
+            CefRefPtr<CefBrowserHost> host = g_browser->GetHost();
+            if (host)
+            {
+                host->CloseBrowser(true);
+            }
+            g_browser = nullptr;
+        }
 
-DLL_EXPORT double tinycef_mouse_up(double x, double y, double button)
-{
-    if (!g_browser) return 0;
+        g_client = nullptr;
+        g_target_buffer = nullptr;
 
-    CefMouseEvent ev;
-    ev.x = (int)x;
-    ev.y = (int)y;
+        DebugLog("[TinyCEF] tinycef_shutdown - Chamando CefShutdown...");
+        CefShutdown();
 
-    CefBrowserHost::MouseButtonType bt = MBT_LEFT;
-    if ((int)button == 1) bt = MBT_RIGHT;
-    if ((int)button == 2) bt = MBT_MIDDLE;
+        g_initialized = false;
+        DebugLog("[TinyCEF] tinycef_shutdown - Shutdown completo");
+        return 1.0;
+    }
 
-    g_browser->GetHost()->SendMouseClickEvent(ev, bt, true, 1);
-    return 0;
-}
+    // Mouse events
+    TINYCEF_API double tinycef_mouse_move(double x, double y)
+    {
+        if (!g_initialized || !g_browser)
+            return 0.0;
 
-DLL_EXPORT double tinycef_mouse_wheel(double x, double y, double delta)
-{
-    if (!g_browser) return 0;
+        CefRefPtr<CefBrowserHost> host = g_browser->GetHost();
+        if (!host)
+            return 0.0;
 
-    CefMouseEvent ev;
-    ev.x = (int)x;
-    ev.y = (int)y;
+        CefMouseEvent mouse_event;
+        mouse_event.x = static_cast<int>(x);
+        mouse_event.y = static_cast<int>(y);
+        mouse_event.modifiers = g_lmb_down ? EVENTFLAG_LEFT_MOUSE_BUTTON : 0;
 
-    g_browser->GetHost()->SendMouseWheelEvent(ev, 0, (int)delta);
-    return 0;
-}
+        host->SendMouseMoveEvent(mouse_event, false);
+        return 1.0;
+    }
 
-// =======================================================
-// Teclado
-// =======================================================
-DLL_EXPORT double tinycef_key_down(double key)
-{
-    if (!g_browser) return 0;
 
-    CefKeyEvent ev;
-    ev.type = KEYEVENT_KEYDOWN;
-    ev.windows_key_code = (int)key;
+    TINYCEF_API double tinycef_mouse_down(double x, double y, double button)
+    {
+        if (!g_initialized || !g_browser)
+            return 0.0;
 
-    g_browser->GetHost()->SendKeyEvent(ev);
-    return 0;
-}
+        CefRefPtr<CefBrowserHost> host = g_browser->GetHost();
+        if (!host)
+            return 0.0;
 
-DLL_EXPORT double tinycef_key_up(double key)
-{
-    if (!g_browser) return 0;
+        g_lmb_down = (button == 1); // TRACK da tecla esquerda
 
-    CefKeyEvent ev;
-    ev.type = KEYEVENT_KEYUP;
-    ev.windows_key_code = (int)key;
+        CefMouseEvent mouse_event;
+        mouse_event.x = static_cast<int>(x);
+        mouse_event.y = static_cast<int>(y);
+        mouse_event.modifiers = EVENTFLAG_LEFT_MOUSE_BUTTON; // ESSENCIAL
 
-    g_browser->GetHost()->SendKeyEvent(ev);
-    return 0;
-}
+        CefBrowserHost::MouseButtonType btn_type = MBT_LEFT;
+        if (button == 2) btn_type = MBT_RIGHT;
+        if (button == 3) btn_type = MBT_MIDDLE;
 
-DLL_EXPORT double tinycef_char(double ch)
-{
-    if (!g_browser) return 0;
+        host->SendMouseClickEvent(mouse_event, btn_type, false, 1);
+        return 1.0;
+    }
 
-    CefKeyEvent ev;
-    ev.type = KEYEVENT_CHAR;
-    ev.windows_key_code = (int)ch;
-    ev.character = (wchar_t)ch;
 
-    g_browser->GetHost()->SendKeyEvent(ev);
-    return 0;
+    TINYCEF_API double tinycef_mouse_up(double x, double y, double button)
+    {
+        if (!g_initialized || !g_browser)
+            return 0.0;
+
+        CefRefPtr<CefBrowserHost> host = g_browser->GetHost();
+        if (!host)
+            return 0.0;
+
+        g_lmb_down = false;
+
+        CefMouseEvent mouse_event;
+        mouse_event.x = static_cast<int>(x);
+        mouse_event.y = static_cast<int>(y);
+        mouse_event.modifiers = 0;
+
+        CefBrowserHost::MouseButtonType btn_type = MBT_LEFT;
+        if (button == 2) btn_type = MBT_RIGHT;
+        if (button == 3) btn_type = MBT_MIDDLE;
+
+        host->SendMouseClickEvent(mouse_event, btn_type, true, 1);
+        return 1.0;
+    }
+
+
+    TINYCEF_API double tinycef_mouse_wheel(double x, double y, double delta)
+    {
+        if (!g_initialized || !g_browser)
+            return 0.0;
+
+        CefRefPtr<CefBrowserHost> host = g_browser->GetHost();
+        if (!host)
+            return 0.0;
+
+        CefMouseEvent mouse_event;
+        mouse_event.x = static_cast<int>(x);
+        mouse_event.y = static_cast<int>(y);
+        mouse_event.modifiers = 0;
+
+        host->SendMouseWheelEvent(mouse_event, 0, static_cast<int>(delta));
+        return 1.0;
+    }
+
+    // Keyboard events
+    TINYCEF_API double tinycef_key_down(double key)
+    {
+        if (!g_initialized || !g_browser)
+            return 0.0;
+
+        CefRefPtr<CefBrowserHost> host = g_browser->GetHost();
+        if (!host)
+            return 0.0;
+
+        int keyCode = static_cast<int>(key);
+
+        CefKeyEvent key_event;
+        key_event.windows_key_code = keyCode;
+        key_event.native_key_code = keyCode;
+        key_event.type = KEYEVENT_RAWKEYDOWN;
+        key_event.modifiers = 0;
+
+        // Detectar modificadores
+        if (GetAsyncKeyState(VK_SHIFT) & 0x8000)
+            key_event.modifiers |= EVENTFLAG_SHIFT_DOWN;
+        if (GetAsyncKeyState(VK_CONTROL) & 0x8000)
+            key_event.modifiers |= EVENTFLAG_CONTROL_DOWN;
+        if (GetAsyncKeyState(VK_MENU) & 0x8000)  // Alt
+            key_event.modifiers |= EVENTFLAG_ALT_DOWN;
+
+        host->SendKeyEvent(key_event);
+
+        /* Para teclas que geram caracteres, também enviar KEYEVENT_CHAR
+        if (keyCode >= 32 && keyCode <= 126)
+        {
+            key_event.type = KEYEVENT_CHAR;
+            host->SendKeyEvent(key_event);
+        }*/
+
+        return 1.0;
+    }
+
+    TINYCEF_API double tinycef_key_up(double key)
+    {
+        if (!g_initialized || !g_browser)
+            return 0.0;
+
+        CefRefPtr<CefBrowserHost> host = g_browser->GetHost();
+        if (!host)
+            return 0.0;
+
+        int keyCode = static_cast<int>(key);
+
+        CefKeyEvent key_event;
+        key_event.windows_key_code = keyCode;
+        key_event.native_key_code = keyCode;
+        key_event.type = KEYEVENT_KEYUP;
+        key_event.modifiers = 0;
+
+        // Detectar modificadores
+        if (GetAsyncKeyState(VK_SHIFT) & 0x8000)
+            key_event.modifiers |= EVENTFLAG_SHIFT_DOWN;
+        if (GetAsyncKeyState(VK_CONTROL) & 0x8000)
+            key_event.modifiers |= EVENTFLAG_CONTROL_DOWN;
+        if (GetAsyncKeyState(VK_MENU) & 0x8000)
+            key_event.modifiers |= EVENTFLAG_ALT_DOWN;
+
+        host->SendKeyEvent(key_event);
+        return 1.0;
+    }
+
+    TINYCEF_API double tinycef_char(double code)
+    {
+        if (!g_initialized || !g_browser)
+            return 0.0;
+
+        CefRefPtr<CefBrowserHost> host = g_browser->GetHost();
+        if (!host)
+            return 0.0;
+
+        int charCode = static_cast<int>(code);
+
+        CefKeyEvent key_event;
+        key_event.windows_key_code = charCode;
+        key_event.native_key_code = charCode;
+        key_event.type = KEYEVENT_CHAR;
+        key_event.modifiers = 0;
+        key_event.character = charCode;
+        key_event.unmodified_character = charCode;
+
+        // Detectar modificadores
+        if (GetAsyncKeyState(VK_SHIFT) & 0x8000)
+            key_event.modifiers |= EVENTFLAG_SHIFT_DOWN;
+        if (GetAsyncKeyState(VK_CONTROL) & 0x8000)
+            key_event.modifiers |= EVENTFLAG_CONTROL_DOWN;
+        if (GetAsyncKeyState(VK_MENU) & 0x8000)
+            key_event.modifiers |= EVENTFLAG_ALT_DOWN;
+
+        host->SendKeyEvent(key_event);
+        return 1.0;
+    }
 }
