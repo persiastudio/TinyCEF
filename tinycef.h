@@ -21,6 +21,8 @@ extern "C"
 {
     // Init / Shutdown
     TINYCEF_API double tinycef_init(double width, double height);
+    TINYCEF_API double tinycef_create_browser(double width, double height);
+    TINYCEF_API double tinycef_close_browser();
     TINYCEF_API double tinycef_load_url(const char* url);
     TINYCEF_API double tinycef_set_target_buffer(void* dst);
     TINYCEF_API double tinycef_copy_frame(double maxSize);
@@ -38,4 +40,10 @@ extern "C"
     TINYCEF_API double tinycef_key_down(double key);
     TINYCEF_API double tinycef_key_up(double key);
     TINYCEF_API double tinycef_char(double code);
+
+    // URL e Título
+    TINYCEF_API const char* tinycef_get_url();
+    TINYCEF_API const char* tinycef_get_title();
+    TINYCEF_API double tinycef_url_changed();
+    TINYCEF_API double tinycef_title_changed();
 }

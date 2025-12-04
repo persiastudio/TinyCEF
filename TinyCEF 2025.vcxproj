@@ -30,6 +30,9 @@
     <ClInclude Include="tinycef_bridge.h" />
     <ClInclude Include="tinycef_client.h" />
   </ItemGroup>
+  <ItemGroup>
+    <Text Include="Version.txt" />
+  </ItemGroup>
   <PropertyGroup Label="Globals">
     <VCProjectVersion>17.0</VCProjectVersion>
     <Keyword>Win32Proj</Keyword>

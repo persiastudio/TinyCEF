@@ -3,6 +3,12 @@
 #include "tinycef_bridge.h"
 #include <string>
 
+// Variável global para armazenar URL e título atuais
+static std::string g_current_url = "";
+static std::string g_current_title = "";
+static bool g_url_changed = false;
+static bool g_title_changed = false;
+
 static void DebugLog(const char* message)
 {
     OutputDebugStringA(message);
@@ -50,6 +56,41 @@ void TinyCEFClient::OnBeforeClose(CefRefPtr<CefBrowser> browser)
 {
     DebugLog("[TinyCEF] TinyCEFClient::OnBeforeClose");
     m_browser = nullptr;
+}
+
+bool TinyCEFClient::OnBeforePopup(
+    CefRefPtr<CefBrowser> browser,
+    CefRefPtr<CefFrame> frame,
+    int popup_id,
+    const CefString& target_url,
+    const CefString& target_frame_name,
+    CefLifeSpanHandler::WindowOpenDisposition target_disposition,
+    bool user_gesture,
+    const CefPopupFeatures& popupFeatures,
+    CefWindowInfo& windowInfo,
+    CefRefPtr<CefClient>& client,
+    CefBrowserSettings& settings,
+    CefRefPtr<CefDictionaryValue>& extra_info,
+    bool* no_javascript_access)
+{
+    std::string url = target_url.ToString();
+    DebugLogFormat("[TinyCEF] TinyCEFClient::OnBeforePopup - URL: %s", url.c_str());
+    DebugLogFormat("[TinyCEF] TinyCEFClient::OnBeforePopup - Disposition: %d", target_disposition);
+
+    // WOD_NEW_FOREGROUND_TAB = Nova aba em primeiro plano
+    // WOD_NEW_BACKGROUND_TAB = Nova aba em segundo plano
+    // WOD_NEW_POPUP = Pop-up
+    // WOD_NEW_WINDOW = Nova janela
+
+    // COMPORTAMENTO PADRÃO: Redirecionar para mesma aba
+    if (browser && frame)
+    {
+        DebugLog("[TinyCEF] TinyCEFClient::OnBeforePopup - Redirecionando para mesma aba");
+        frame->LoadURL(target_url);
+    }
+
+    // Bloqueia a criação de nova janela
+    return true;
 }
 
 // ========== CefRenderHandler ==========
@@ -161,4 +202,52 @@ void TinyCEFClient::UpdateDragCursor(CefRefPtr<CefBrowser> browser,
     DragOperation operation)
 {
     // Não implementado
+}
+
+// ========== CefLoadHandler ==========
+
+void TinyCEFClient::OnLoadEnd(CefRefPtr<CefBrowser> browser,
+    CefRefPtr<CefFrame> frame,
+    int httpStatusCode)
+{
+    if (frame->IsMain())
+    {
+        DebugLogFormat("[TinyCEF] TinyCEFClient::OnLoadEnd - Status: %d", httpStatusCode);
+    }
+}
+
+void TinyCEFClient::OnLoadError(CefRefPtr<CefBrowser> browser,
+    CefRefPtr<CefFrame> frame,
+    ErrorCode errorCode,
+    const CefString& errorText,
+    const CefString& failedUrl)
+{
+    if (frame->IsMain())
+    {
+        std::string url = failedUrl.ToString();
+        std::string error = errorText.ToString();
+        DebugLogFormat("[TinyCEF] TinyCEFClient::OnLoadError - URL: %s, Erro: %s", url.c_str(), error.c_str());
+    }
+}
+
+// ========== CefDisplayHandler ==========
+
+void TinyCEFClient::OnAddressChange(CefRefPtr<CefBrowser> browser,
+    CefRefPtr<CefFrame> frame,
+    const CefString& url)
+{
+    if (frame->IsMain())
+    {
+        g_current_url = url.ToString();
+        g_url_changed = true;
+        DebugLogFormat("[TinyCEF] TinyCEFClient::OnAddressChange - URL: %s", g_current_url.c_str());
+    }
+}
+
+void TinyCEFClient::OnTitleChange(CefRefPtr<CefBrowser> browser,
+    const CefString& title)
+{
+    g_current_title = title.ToString();
+    g_title_changed = true;
+    DebugLogFormat("[TinyCEF] TinyCEFClient::OnTitleChange - Título: %s", g_current_title.c_str());
 }

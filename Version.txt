@@ -1,0 +1,6 @@
+TinyCEF V1.1.0 [CEF 142.0.14]
+
+[ - Changelog - ]
+
+TinyCEF V1.1.0 [CEF 142.0.14] - 02/11/2025
+- Tabs system added
