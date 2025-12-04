@@ -9,6 +9,7 @@
 #include <Windows.h>
 #include <string>
 #include <sstream>
+#include <vector>
 
 #include "tinycef.h"
 #include "tinycef_app.h"
@@ -18,7 +19,6 @@
 #include "include/cef_browser.h"
 #include "include/cef_command_line.h"
 
-// Helper para debug no DebugView
 static void DebugLog(const char* message)
 {
     OutputDebugStringA(message);
@@ -35,23 +35,26 @@ static void DebugLogFormat(const char* format, ...)
     DebugLog(buffer);
 }
 
-// Variável global para armazenar URL e título atuais (declaração externa)
-static std::string g_current_url;
-static std::string g_current_title;
-static bool g_url_changed;
-static bool g_title_changed;
+// Variáveis globais
+std::string g_current_url;
+std::string g_current_title;
+bool g_url_changed;
+bool g_title_changed;
+
+static std::vector<uint8_t> g_favicon_data;
+static int g_favicon_width = 0;
+static int g_favicon_height = 0;
+static bool g_favicon_changed = false;
+
 static CefRefPtr<TinyCEFClient> g_client;
 static CefRefPtr<CefBrowser> g_browser;
-static bool g_cef_initialized = false;     // CEF runtime inicializado
-static bool g_browser_created = false;     // Browser criado
+static bool g_cef_initialized = false;
+static bool g_browser_created = false;
 static int g_width = 0;
 static int g_height = 0;
 static void* g_target_buffer = nullptr;
 static bool g_lmb_down = false;
-static std::string g_dll_dir;              // Diretório da DLL
-
-// Callback para notificar GML sobre nova aba
-static void (*g_on_new_tab_callback)(const char* url) = nullptr;
+static std::string g_dll_dir;
 
 extern "C"
 {
@@ -70,7 +73,6 @@ extern "C"
 
         DebugLogFormat("[TinyCEF] tinycef_init - Dimensões: %dx%d", g_width, g_height);
 
-        // Obter caminho da DLL
         char dllPath[MAX_PATH];
         HMODULE hModule = NULL;
 
@@ -102,11 +104,9 @@ extern "C"
 
         DebugLogFormat("[TinyCEF] tinycef_init - Diretório da DLL: %s", g_dll_dir.c_str());
 
-        // Caminho do subprocesso
         std::string subprocPath = g_dll_dir + "\\TinyCEF-SP.exe";
         DebugLogFormat("[TinyCEF] tinycef_init - Subprocesso: %s", subprocPath.c_str());
 
-        // Verificar se o subprocesso existe
         DWORD attrs = GetFileAttributesA(subprocPath.c_str());
         if (attrs == INVALID_FILE_ATTRIBUTES)
         {
@@ -114,7 +114,6 @@ extern "C"
             return 0.0;
         }
 
-        // Inicializar CEF Runtime
         CefMainArgs main_args(GetModuleHandle(nullptr));
 
         CefSettings settings;
@@ -141,7 +140,6 @@ extern "C"
         g_cef_initialized = true;
         DebugLog("[TinyCEF] tinycef_init - CEF runtime inicializado!");
 
-        // Agora criar o browser
         return tinycef_create_browser(width, height);
     }
 
@@ -166,11 +164,9 @@ extern "C"
 
         DebugLogFormat("[TinyCEF] tinycef_create_browser - Dimensões: %dx%d", g_width, g_height);
 
-        // Criar cliente
         DebugLog("[TinyCEF] tinycef_create_browser - Criando TinyCEFClient...");
         g_client = new TinyCEFClient(g_width, g_height);
 
-        // Configurar browser
         CefWindowInfo window_info;
         window_info.SetAsWindowless(nullptr);
 
@@ -320,7 +316,6 @@ extern "C"
             return 1.0;
         }
 
-        // Fechar browser se existir
         if (g_browser_created)
         {
             tinycef_close_browser();
@@ -437,7 +432,6 @@ extern "C"
         key_event.type = KEYEVENT_RAWKEYDOWN;
         key_event.modifiers = 0;
 
-        // Detectar modificadores
         if (GetAsyncKeyState(VK_SHIFT) & 0x8000)
             key_event.modifiers |= EVENTFLAG_SHIFT_DOWN;
         if (GetAsyncKeyState(VK_CONTROL) & 0x8000)
@@ -446,7 +440,6 @@ extern "C"
             key_event.modifiers |= EVENTFLAG_ALT_DOWN;
 
         host->SendKeyEvent(key_event);
-
         return 1.0;
     }
 
@@ -467,7 +460,6 @@ extern "C"
         key_event.type = KEYEVENT_KEYUP;
         key_event.modifiers = 0;
 
-        // Detectar modificadores
         if (GetAsyncKeyState(VK_SHIFT) & 0x8000)
             key_event.modifiers |= EVENTFLAG_SHIFT_DOWN;
         if (GetAsyncKeyState(VK_CONTROL) & 0x8000)
@@ -498,7 +490,6 @@ extern "C"
         key_event.character = charCode;
         key_event.unmodified_character = charCode;
 
-        // Detectar modificadores
         if (GetAsyncKeyState(VK_SHIFT) & 0x8000)
             key_event.modifiers |= EVENTFLAG_SHIFT_DOWN;
         if (GetAsyncKeyState(VK_CONTROL) & 0x8000)
@@ -510,7 +501,7 @@ extern "C"
         return 1.0;
     }
 
-    // URL e Título atualizados
+    // URL e Título
     TINYCEF_API const char* tinycef_get_url()
     {
         return g_current_url.c_str();
@@ -539,5 +530,42 @@ extern "C"
             return 1.0;
         }
         return 0.0;
+    }
+
+    // Favicon
+    TINYCEF_API double tinycef_favicon_changed()
+    {
+        if (g_favicon_changed)
+        {
+            g_favicon_changed = false;
+            return 1.0;
+        }
+        return 0.0;
+    }
+
+    TINYCEF_API double tinycef_get_favicon_size()
+    {
+        return static_cast<double>(g_favicon_data.size());
+    }
+
+    TINYCEF_API double tinycef_copy_favicon(void* dst, double maxSize)
+    {
+        if (!dst || g_favicon_data.empty())
+        {
+            return 0.0;
+        }
+
+        size_t size = g_favicon_data.size();
+        size_t max = static_cast<size_t>(maxSize);
+
+        if (size > max)
+        {
+            DebugLog("[TinyCEF] tinycef_copy_favicon - Buffer muito pequeno!");
+            return 0.0;
+        }
+
+        memcpy(dst, g_favicon_data.data(), size);
+        DebugLogFormat("[TinyCEF] tinycef_copy_favicon - %zu bytes copiados", size);
+        return static_cast<double>(size);
     }
 }

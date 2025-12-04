@@ -10,6 +10,7 @@
 #endif
 
 #include <Windows.h>
+#include <vector>
 
 #include "include/cef_client.h"
 #include "include/cef_life_span_handler.h"
@@ -71,11 +72,25 @@ public:
     // CefDisplayHandler
     virtual void OnAddressChange(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame, const CefString& url) override;
     virtual void OnTitleChange(CefRefPtr<CefBrowser> browser, const CefString& title) override;
+    virtual void OnFaviconURLChange(CefRefPtr<CefBrowser> browser, const std::vector<CefString>& icon_urls) override;
+
+    // Acessar favicon
+    const std::vector<uint8_t>& GetFaviconData() const { return m_favicon_data; }
+    int GetFaviconWidth() const { return m_favicon_width; }
+    int GetFaviconHeight() const { return m_favicon_height; }
 
 private:
     int m_width;
     int m_height;
     CefRefPtr<CefBrowser> m_browser;
+
+    // Favicon
+    std::vector<uint8_t> m_favicon_data;
+    int m_favicon_width;
+    int m_favicon_height;
+    std::string m_favicon_url;
+
+    void DownloadFavicon(const std::string& url);
 
     IMPLEMENT_REFCOUNTING(TinyCEFClient);
 };

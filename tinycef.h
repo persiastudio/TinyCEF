@@ -8,8 +8,6 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
-#include <Windows.h>
-#include <stdint.h>
 
 #ifdef TINYCEF_EXPORTS
 #define TINYCEF_API __declspec(dllexport)
@@ -19,16 +17,18 @@
 
 extern "C"
 {
-    // Init / Shutdown
+    // Inicialização e Browser
     TINYCEF_API double tinycef_init(double width, double height);
     TINYCEF_API double tinycef_create_browser(double width, double height);
     TINYCEF_API double tinycef_close_browser();
     TINYCEF_API double tinycef_load_url(const char* url);
+    TINYCEF_API double tinycef_shutdown();
+
+    // Frame buffer
     TINYCEF_API double tinycef_set_target_buffer(void* dst);
     TINYCEF_API double tinycef_copy_frame(double maxSize);
     TINYCEF_API double tinycef_frame_ready();
     TINYCEF_API double tinycef_do_message_loop_work();
-    TINYCEF_API double tinycef_shutdown();
 
     // Mouse
     TINYCEF_API double tinycef_mouse_move(double x, double y);
@@ -36,7 +36,7 @@ extern "C"
     TINYCEF_API double tinycef_mouse_up(double x, double y, double button);
     TINYCEF_API double tinycef_mouse_wheel(double x, double y, double delta);
 
-    // Keyboard
+    // Teclado
     TINYCEF_API double tinycef_key_down(double key);
     TINYCEF_API double tinycef_key_up(double key);
     TINYCEF_API double tinycef_char(double code);
@@ -46,4 +46,9 @@ extern "C"
     TINYCEF_API const char* tinycef_get_title();
     TINYCEF_API double tinycef_url_changed();
     TINYCEF_API double tinycef_title_changed();
+
+    // Favicon
+    TINYCEF_API double tinycef_favicon_changed();
+    TINYCEF_API double tinycef_get_favicon_size();
+    TINYCEF_API double tinycef_copy_favicon(void* dst, double maxSize);
 }
