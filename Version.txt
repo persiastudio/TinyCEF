@@ -1,9 +1,12 @@
-TinyCEF V1.11.0 [CEF 142.0.14]
+TinyCEF V1.12.0 Beta [CEF 142.0.14]
 
 [ - Changelog - ]
 
-TinyCEF V1.11.0 [CEF 142.0.14] - 02/11/2025
+TinyCEF V1.12.0 [CEF 142.0.14] - 04/12/2025 21:24
+- Dynamic locale change added
+
+TinyCEF V1.11.0 [CEF 142.0.14] - 04/12/2025 15:03
 - Favicon and URL auto-update systems added;
 
-TinyCEF V1.10.0 [CEF 142.0.14] - 02/11/2025
+TinyCEF V1.10.0 [CEF 142.0.14] - 02/12/2025
 - Tabs system added;

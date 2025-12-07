@@ -17,8 +17,12 @@
 
 extern "C"
 {
+    // Configuração (antes de init)
+    TINYCEF_API double tinycef_set_locale(const char* locale);
+
     // Inicialização e Browser
     TINYCEF_API double tinycef_init(double width, double height);
+    TINYCEF_API double tinycef_reinit_with_locale(const char* locale, double width, double height);
     TINYCEF_API double tinycef_create_browser(double width, double height);
     TINYCEF_API double tinycef_close_browser();
     TINYCEF_API double tinycef_load_url(const char* url);
