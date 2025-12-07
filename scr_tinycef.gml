@@ -1,7 +1,7 @@
 //DLL e Runtime
 function tinycef_start_dll()
 {
-	show_debug_message("[TinyCEF DLL - V1.11.0 | CEF 142.0.14]");
+	show_debug_message("[TinyCEF DLL - V1.12.0 | CEF 142.0.14]");
 	show_debug_message("[TinyCEF DLL] Starting TinyCEF DLL...");
 	
 	//Define a macro que aponta pra DLL
@@ -126,30 +126,39 @@ function tinycef_init(width, height)
 	show_debug_message("[TinyCEF RT] TinyCEF Runtime Initialization called.")
 	show_debug_message("[TinyCEF RT] Checking Runtime status...");
 	
-	switch(global.cef_runtime_initialized)
+	if !variable_global_exists("cef_runtime_initialized")
 	{
-		//Runtime is offline, then, try to start it
-		case 0: show_debug_message("[TinyCEF RT] Runtime is OFF. Starting...");
-				var result = external_call(global.cef_fn_init, width, height);
+		global.cef_runtime_initialized = false;
+	}
+	else
+	{
+		if(!global.cef_runtime_initialized)
+		{
+			//Runtime is offline, then, try to start it
+			show_debug_message("[TinyCEF RT] Runtime is OFF. Starting...");
+			var result = external_call(global.cef_fn_init, width, height);
 		
-				switch(result)
-				{
-					//Fail
-					case 0: show_debug_message("[TinyCEF RT] Runtime returned an error.");
-					global.cef_runtime_initialized = false;
-		            return false; break;
-			
-					//Success
-					case 1: show_debug_message("[TinyCEF RT] Runtime successfully started!");
-					global.cef_runtime_initialized = true;
-		            return true; break;
-				} 
-		break;
-		
-		//Runtime is already online, so, aborting
-		case 1: show_debug_message("[TinyCEF RT] Something tried to start RT, but RT is already ON.");
-				show_debug_message("[TinyCEF RT] RT start process aborted.");
-		break;
+			if(result)
+			{
+				//Success
+				show_debug_message("[TinyCEF RT] Runtime successfully started!");
+				global.cef_runtime_initialized = true;
+				return true;
+			}
+			else
+			{
+				//Fail
+				show_debug_message("[TinyCEF RT] Runtime returned an error.");
+				global.cef_runtime_initialized = false;
+				return false;
+			}
+		}
+		else
+		{
+			//Runtime is already online, so, aborting 
+			show_debug_message("[TinyCEF RT] Something tried to start RT, but RT is already ON.");
+			show_debug_message("[TinyCEF RT] RT start process aborted.");
+		}
 	}
 }
 
@@ -259,10 +268,10 @@ function tinycef_store_favicon(tab_index)
     }
 
     var buff = buffer_create(size, buffer_fixed, 1);
-    var ptr = buffer_get_address(buff);
+    var _ptr = buffer_get_address(buff);
 
     // Copiar PNG → buffer
-    if (tinycef_copy_favicon(ptr, size) <= 0)
+    if (tinycef_copy_favicon(_ptr, size) <= 0)
     {
         buffer_delete(buff);
 
@@ -296,7 +305,7 @@ function tinycef_store_favicon(tab_index)
     }
 
     // Desenha PNG no surface
-    var ok = buffer_set_surface(buff, surf, 0, 0, 0);
+    var ok = buffer_set_surface(buff, surf, 0);
     buffer_delete(buff);
 
     if (!ok)
@@ -374,7 +383,7 @@ function tinycef_tabs_init()
     global.browser_favicon_valid = array_create(5, false);
 }
 
-function tinycef_tabs_reinit_locale(locale) //Reinicializar todas as abas com novo locale
+function tinycef_tabs_reinit_locale(locale,w,h) //Reinicializar todas as abas com novo locale
 {
     show_debug_message("[TinyBox Tabs] Reinicializando com locale: " + locale);
     
@@ -395,11 +404,11 @@ function tinycef_tabs_reinit_locale(locale) //Reinicializar todas as abas com no
     tinycef_tabs_cleanup();
     
     // Reinicializar CEF com novo locale
-    var result = tinycef_reinit_with_locale(locale, 1280, 720);
+    var result = tinycef_reinit_with_locale(locale, w, h);
     
     if (!result)
     {
-        show_debug_message("[TinyBox Tabs] ERRO ao reinicializar CEF!");
+        show_debug_message("[TinyCEF Tab Handler] ERRO ao reinicializar CEF!");
         return false;
     }
     
@@ -409,7 +418,7 @@ function tinycef_tabs_reinit_locale(locale) //Reinicializar todas as abas com no
     for (var i = 0; i < array_length(saved_tabs); i++)
     {
         var saved = saved_tabs[i];
-        tinycef_tabs_new(saved.url, 0, 100, 1280, 620);
+        tinycef_tabs_new(saved.url, w, h);
     }
     
     // Reativar aba que estava ativa
@@ -418,31 +427,41 @@ function tinycef_tabs_reinit_locale(locale) //Reinicializar todas as abas com no
         tinycef_tabs_switch(active_index);
     }
     
-    show_debug_message("[TinyBox Tabs] Reinicialização completa!");
+    show_debug_message("[TinyCEF Tab Handler] Reinicialização completa!");
     return true;
 }
 
-function tinycef_tabs_new(url, x_pos, y_pos, width, height) //Criar nova aba
+function tinycef_tabs_new(url, width, height) //Criar nova aba
 {
     // Verificar limite de abas
     if (array_length(global.browser_tabs) >= global.browser_max_tabs)
     {
-        show_debug_message("[TinyBox Tabs] ERRO: Limite de " + string(global.browser_max_tabs) + " abas atingido!");
+        show_debug_message("[TinyCEF Tab Handler] ERRO: Limite de " + string(global.browser_max_tabs) + " abas atingido!");
         return -1;
     }
     
-    show_debug_message("[TinyBox Tabs] Criando nova aba: " + url);
+    show_debug_message("[TinyCEF Tab Handler] Criando nova aba: " + url);
     
     // Criar instância do browser
-    var browser_inst = instance_create_depth(x_pos, y_pos, -1000, obj_tinycef_core);
+	var ltc; //Layer To Create
+	for(i=0;i!=global.current_box;i++)
+	{
+		switch(i)
+		{
+								case 0: ltc = Box_1; break; 
+			case 1:  ltc = Box_1;  break;		case 2: ltc = Box_2; break;
+			case 3:  ltc = Box_3;  break;		case 4: ltc = Box_4; break;
+			case 5:  ltc = Box_5;  break;		case 6: ltc = Box_6; break;
+			case 7:  ltc = Box_7;  break;		case 8: ltc = Box_8; break;
+			case 9:	 ltc = Box_9;  break;		case 10: ltc = Box_10; break;
+			case 11: ltc = Box_11; break;		case 12: ltc = Box_12; break;
+		}
+	}
+    var browser_inst = instance_create_layer(global.sur_x, global.cef_y, ltc, obj_tinycef_core);
     
     with (browser_inst)
     {
-        cef_width = width;
-        cef_height = height;
         cef_url = url;
-        cef_x = x_pos;
-        cef_y = y_pos;
         visible = false; // Escondido por padrão
     }
     
@@ -464,7 +483,7 @@ function tinycef_tabs_new(url, x_pos, y_pos, width, height) //Criar nova aba
         tinycef_tabs_switch(index);
     }
     
-    show_debug_message("[TinyBox Tabs] Aba criada no índice " + string(index));
+    show_debug_message("[TinyCEF Tab Handler] Aba criada no índice " + string(index));
     return index;
 }
 
@@ -472,11 +491,10 @@ function tinycef_tabs_switch(index) //Alternar para aba
 {
     if (index < 0 || index >= array_length(global.browser_tabs))
     {
-        show_debug_message("[TinyBox Tabs] ERRO: Índice inválido " + string(index));
+        show_debug_message("[TinyCEF Tab Handler] ERRO: Índice inválido " + string(index));
         return false;
     }
-    
-    show_debug_message("[TinyBox Tabs] Alternando para aba " + string(index));
+    show_debug_message("[TinyCEF Tab Handler] Alternando para aba " + string(index));
     
     // Esconder todas
     for (var i = 0; i < array_length(global.browser_tabs); i++)
