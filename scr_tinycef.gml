@@ -1,7 +1,7 @@
 //DLL e Runtime
 function tinycef_start_dll()
 {
-	show_debug_message("[TinyCEF DLL - V1.12.0 | CEF 142.0.14]");
+	show_debug_message("[TinyCEF DLL - V1.12.1 | CEF 142.0.14]");
 	show_debug_message("[TinyCEF DLL] Starting TinyCEF DLL...");
 	
 	//Define a macro que aponta pra DLL
@@ -17,9 +17,6 @@ function tinycef_start_dll()
 	//Locales
 	global.cef_fn_set_locale = 
 	external_define(DLL, "tinycef_set_locale", dll_cdecl, ty_real, 1, ty_string);
-	
-	global.cef_fn_reinit_with_locale = 
-	external_define(DLL, "tinycef_reinit_with_locale", dll_cdecl, ty_real, 3, ty_string, ty_real, ty_real);
 	
 	
 	//Criador e fechador de browser 
@@ -126,11 +123,7 @@ function tinycef_init(width, height)
 	show_debug_message("[TinyCEF RT] TinyCEF Runtime Initialization called.")
 	show_debug_message("[TinyCEF RT] Checking Runtime status...");
 	
-	if !variable_global_exists("cef_runtime_initialized")
-	{
-		global.cef_runtime_initialized = false;
-	}
-	else
+	if !file_exists("cef")
 	{
 		if(!global.cef_runtime_initialized)
 		{
@@ -143,6 +136,9 @@ function tinycef_init(width, height)
 				//Success
 				show_debug_message("[TinyCEF RT] Runtime successfully started!");
 				global.cef_runtime_initialized = true;
+				var file = file_text_open_write("cef");
+				file_text_write_string(file,"1");
+				file_text_close(file);
 				return true;
 			}
 			else
@@ -160,17 +156,18 @@ function tinycef_init(width, height)
 			show_debug_message("[TinyCEF RT] RT start process aborted.");
 		}
 	}
-}
-
-function tinycef_reinit_with_locale(locale, width, height) // Reinicializar CEF com novo locale (pode chamar a qualquer momento)
-{
-    show_debug_message("[GML] tinycef_reinit_with_locale - Novo locale: " + locale);
-    return external_call(global.cef_fn_reinit_with_locale, locale, width, height);
+	else
+	{
+		global.cef_runtime_initialized = true;
+		show_debug_message("[TinyCEF RT] Something tried to start RT, but RT is already ON.");
+		show_debug_message("[TinyCEF RT] RT start process aborted.");
+	}
 }
 
 function tinycef_shutdown()
 {
     show_debug_message("[TinyCEF RT] Shutting TinyCEF Runtime down...");
+	file_delete("cef");
     return external_call(global.cef_fn_shutdown);
 }
 
@@ -199,7 +196,6 @@ function tinycef_frame_ready()
 
 function tinycef_set_target_buffer(buffer_ptr)
 {
-    show_debug_message("[TinyCEF Browser Handler] Setting Target Buffer...");
 	return external_call(global.cef_fn_set_target_buffer, buffer_ptr);
 }
 
@@ -383,9 +379,9 @@ function tinycef_tabs_init()
     global.browser_favicon_valid = array_create(5, false);
 }
 
-function tinycef_tabs_reinit_locale(locale,w,h) //Reinicializar todas as abas com novo locale
+function tinycef_tabs_reinit_locale(locale, w, h) // Reinicializar todas as abas com novo locale
 {
-    show_debug_message("[TinyBox Tabs] Reinicializando com locale: " + locale);
+    show_debug_message("[TinyBox Tabs] Reinicializando abas com locale: " + locale);
     
     // Salvar estado das abas atuais
     var saved_tabs = [];
@@ -400,21 +396,40 @@ function tinycef_tabs_reinit_locale(locale,w,h) //Reinicializar todas as abas co
     
     var active_index = global.browser_active_index;
     
-    // Limpar abas atuais
-    tinycef_tabs_cleanup();
-    
-    // Reinicializar CEF com novo locale
-    var result = tinycef_reinit_with_locale(locale, w, h);
-    
-    if (!result)
+    // Limpar abas atuais (fecha browsers, mas mantém CEF runtime ativo)
+    for (var i = 0; i < array_length(global.browser_tabs); i++)
     {
-        show_debug_message("[TinyCEF Tab Handler] ERRO ao reinicializar CEF!");
-        return false;
+        var tab = global.browser_tabs[i];
+        if (instance_exists(tab.instance))
+        {
+            with (tab.instance)
+            {
+                tinycef_close_browser();
+                instance_destroy();
+            }
+        }
+        
+        if (surface_exists(global.browser_favicon_surface[i]))
+        {
+            surface_free(global.browser_favicon_surface[i]);
+        }
     }
     
-    // Recriar abas
-    tinycef_tabs_init();
+    // Resetar sistema de abas
+    global.browser_tabs = [];
+    global.browser_active_index = -1;
+    global.browser_favicon_surface = array_create(5, -1);
+    global.browser_favicon_valid = array_create(5, false);
     
+    // AVISO: O locale só será aplicado nas NOVAS abas criadas APÓS a próxima reinicialização do GAME
+    // Não é possível mudar o locale em runtime, pois o CEF já está inicializado
+    show_debug_message("[TinyCEF Tab Handler] ATENÇÃO: Locale '" + locale + "' será aplicado apenas após reiniciar o aplicativo!");
+    show_debug_message("[TinyCEF Tab Handler] Definindo novo locale para próxima inicialização...");
+    
+    // Salvar locale para próximo tinycef_init (deve ser feito pelo usuário antes de reiniciar o game)
+    tinycef_set_locale(locale);
+    
+    // Recriar abas (ainda com locale antigo, pois CEF runtime não foi reiniciado)
     for (var i = 0; i < array_length(saved_tabs); i++)
     {
         var saved = saved_tabs[i];
@@ -427,7 +442,7 @@ function tinycef_tabs_reinit_locale(locale,w,h) //Reinicializar todas as abas co
         tinycef_tabs_switch(active_index);
     }
     
-    show_debug_message("[TinyCEF Tab Handler] Reinicialização completa!");
+    show_debug_message("[TinyCEF Tab Handler] Abas recriadas. Locale será efetivado após reiniciar o game.");
     return true;
 }
 
