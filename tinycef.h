@@ -17,22 +17,32 @@
 
 extern "C"
 {
-    // Configuração (antes de init)
+    // Inicialização e Locale
     TINYCEF_API double tinycef_set_locale(const char* locale);
-
-    // Inicialização e Browser
     TINYCEF_API double tinycef_init(double width, double height);
-    TINYCEF_API double tinycef_reinit_with_locale(const char* locale, double width, double height);
-    TINYCEF_API double tinycef_create_browser(double width, double height);
-    TINYCEF_API double tinycef_close_browser();
-    TINYCEF_API double tinycef_load_url(const char* url);
     TINYCEF_API double tinycef_shutdown();
 
-    // Frame buffer
+    // Gerenciamento de Browser
+    TINYCEF_API double tinycef_create_browser(double width, double height);
+    TINYCEF_API double tinycef_close_browser();
+
+    // Processamento
     TINYCEF_API double tinycef_set_target_buffer(void* dst);
     TINYCEF_API double tinycef_copy_frame(double maxSize);
     TINYCEF_API double tinycef_frame_ready();
     TINYCEF_API double tinycef_do_message_loop_work();
+
+    // URL e Navegação
+    TINYCEF_API double tinycef_load_url(const char* url);
+    TINYCEF_API const char* tinycef_get_url();
+    TINYCEF_API const char* tinycef_get_title();
+    TINYCEF_API double tinycef_url_changed();
+    TINYCEF_API double tinycef_title_changed();
+
+    // Favicon
+    TINYCEF_API double tinycef_favicon_changed();
+    TINYCEF_API double tinycef_get_favicon_size();
+    TINYCEF_API double tinycef_copy_favicon(void* dst, double maxSize);
 
     // Mouse
     TINYCEF_API double tinycef_mouse_move(double x, double y);
@@ -44,15 +54,4 @@ extern "C"
     TINYCEF_API double tinycef_key_down(double key);
     TINYCEF_API double tinycef_key_up(double key);
     TINYCEF_API double tinycef_char(double code);
-
-    // URL e Título
-    TINYCEF_API const char* tinycef_get_url();
-    TINYCEF_API const char* tinycef_get_title();
-    TINYCEF_API double tinycef_url_changed();
-    TINYCEF_API double tinycef_title_changed();
-
-    // Favicon
-    TINYCEF_API double tinycef_favicon_changed();
-    TINYCEF_API double tinycef_get_favicon_size();
-    TINYCEF_API double tinycef_copy_favicon(void* dst, double maxSize);
 }

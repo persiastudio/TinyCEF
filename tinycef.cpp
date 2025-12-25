@@ -77,6 +77,7 @@ extern "C"
         DebugLogFormat("[TinyCEF] tinycef_set_locale - Locale definido: %s", g_locale.c_str());
         return 1.0;
     }
+
     TINYCEF_API double tinycef_init(double width, double height)
     {
         DebugLog("[TinyCEF] tinycef_init - Iniciando CEF runtime...");
@@ -164,40 +165,6 @@ extern "C"
         DebugLog("[TinyCEF] tinycef_init - CEF runtime inicializado!");
 
         return tinycef_create_browser(width, height);
-    }
-
-    TINYCEF_API double tinycef_reinit_with_locale(const char* locale, double width, double height)
-    {
-        DebugLogFormat("[TinyCEF] tinycef_reinit_with_locale - Novo locale: %s", locale ? locale : "(null)");
-
-        if (!locale || strlen(locale) == 0)
-        {
-            DebugLog("[TinyCEF] tinycef_reinit_with_locale - ERRO: Locale inválido");
-            return 0.0;
-        }
-
-        // Fechar browser se existir
-        if (g_browser_created)
-        {
-            DebugLog("[TinyCEF] tinycef_reinit_with_locale - Fechando browser atual...");
-            tinycef_close_browser();
-        }
-
-        // Fazer shutdown do CEF se já inicializado
-        if (g_cef_initialized)
-        {
-            DebugLog("[TinyCEF] tinycef_reinit_with_locale - Fazendo shutdown do CEF...");
-            CefShutdown();
-            g_cef_initialized = false;
-        }
-
-        // Definir novo locale
-        g_locale = locale;
-        DebugLogFormat("[TinyCEF] tinycef_reinit_with_locale - Locale atualizado para: %s", g_locale.c_str());
-
-        // Reinicializar CEF com novo locale
-        DebugLog("[TinyCEF] tinycef_reinit_with_locale - Reinicializando CEF...");
-        return tinycef_init(width, height);
     }
 
     TINYCEF_API double tinycef_create_browser(double width, double height)
