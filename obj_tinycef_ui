@@ -1,0 +1,95 @@
+// Create event
+//Redimensionar conforme a tela
+var surw = global.sur_w_total - 2;
+image_xscale = surw / sprite_get_width(sprite_index);
+global.cef_y = global.sur_y + sprite_height;
+global.cef_height = global.sur_h_total - sprite_height;
+
+//Inicializar o CEF
+tinycef_set_locale(global.lang_cef[global.language]);
+tinycef_init(global.sur_w_total, global.cef_height);
+tinycef_tabs_init();
+
+event_user(0);
+
+//aqui se criará o CEF em si
+
+instance_create_layer(global.sur_x, global.cef_y, global.closet_layer[l], obj_tinycef_core);
+instance_create_layer(x + 4, y + 32, global.closet_layer[l + 1], obj_tinycef_tab, {tab_number:0, mylayer:l + 1});
+instance_create_layer(x + 4, y + 4, global.closet_layer[l + 1], obj_tinycef_left_arrow, {mylayer:l + 1});
+instance_create_layer(x + 32, y + 4, global.closet_layer[l + 1], obj_tinycef_homepage, {mylayer:l + 1});
+instance_create_layer(x + 60, y + 4, global.closet_layer[l + 1], obj_tinycef_right_arrow, {mylayer:l + 1});
+var W = sprite_width;
+
+// Bookmarks (826 → 56 px da direita)
+instance_create_layer(
+    x + (W - 56),
+    y + 4,
+    global.closet_layer[l + 1],
+    obj_tinycef_bookmarks,
+    { mylayer: l + 1 }
+);
+
+// Reload (854 → 28 px da direita)
+instance_create_layer(
+    x + (W - 28),
+    y + 4,
+    global.closet_layer[l + 1],
+    obj_tinycef_reload,
+    { mylayer: l + 1 }
+);
+
+// New tab (854 → 28 px da direita)
+instance_create_layer(
+    x + (W - 28),
+    y + 32,
+    global.closet_layer[l + 1],
+    obj_tinycef_new_tab,
+    { mylayer: l + 1 }
+);
+
+//Destroy event
+with(obj_tinycef_tab)
+{
+	instance_destroy();
+}
+
+instance_destroy(obj_tinycef_left_arrow);
+instance_destroy(obj_tinycef_homepage);
+instance_destroy(obj_tinycef_right_arrow);
+instance_destroy(obj_tinycef_bookmarks);
+instance_destroy(obj_tinycef_reload);
+instance_destroy(obj_tinycef_new_tab);
+
+tinycef_tabs_cleanup();
+
+//step event
+tb_input_step(); // atualiza teclado, mouse, unicode (global)
+tb_textfield_process(tf);  // atualiza lógica do campo de texto
+
+//Draw event
+if (global.theme_group == 0 || global.theme_group == 2)
+{
+	colormod_dual(#FFFFFF, global.theme[global.theme_id,0],#DDDDDD, global.theme[global.theme_id,1], 1);
+	draw_self();
+	shader_reset();
+}
+else
+{
+	draw_self();
+}
+
+// Agora desenha o texto por cima
+tb_textfield_draw(tf, global.theme[global.theme_id,0], false);
+
+//User Event (0) 
+
+/// @desc Cria o textfield
+tf = tb_textfield_create(x + 88, y + 5, 734 * global.sur_w_total / sprite_get_width(sprite_index), 24 * image_yscale, fnt_carlito_14);
+
+tf.text = "https://www.google.com/";
+tf.caret = string_length(tf.text);
+tf.select_start = tf.caret;
+tf.select_end   = tf.caret;
+
+tf_color = c_black;
