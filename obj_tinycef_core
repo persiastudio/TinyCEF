@@ -1,0 +1,324 @@
+/// CREATE EVENT - obj_tinycef_core
+show_debug_message("[GML] CREATE - TinyCEF Browser iniciando...");
+
+cef_width  = global.sur_w_total;
+cef_height = global.cef_height;
+cef_surface = -1;
+cef_buffer = buffer_create(cef_width * cef_height * 4, buffer_fixed, 1);
+cef_has_new_frame = false;
+cef_x = x;
+cef_y = y;
+cef_url = "https://google.com.br";
+
+// Estados do mouse
+cef_mouse_left_previous   = false;
+cef_mouse_right_previous  = false;
+cef_mouse_middle_previous = false;
+
+// Estados do teclado
+cef_key_prev = array_create(256, 0);
+cef_ar_key   = -1;
+cef_ar_timer = 0;
+cef_ar_rate  = 35;
+cef_kb_prev_len = string_length(keyboard_string);
+cef_has_focus   = true;
+
+// Teclas especiais com auto-repeat
+cef_special_keys = [
+    vk_backspace, vk_delete,
+    vk_left, vk_right, vk_up, vk_down,
+    vk_home, vk_end, vk_enter, vk_tab
+];
+
+cef_initialized = false;
+
+// Criar browser (assumindo que CEF runtime já foi inicializado)
+if (tinycef_create_browser(cef_width, cef_height))
+{
+    cef_initialized = true;
+    alarm[0] = 8; // Carregar URL
+    show_debug_message("[GML] CREATE - Browser criado com sucesso");
+}
+else
+{
+    show_debug_message("[GML] CREATE - ERRO ao criar browser");
+}
+
+/// ALARM 0 EVENT - obj_tinycef_core
+show_debug_message("[GML] ALARM 0 - Carregando URL: " + cef_url);
+
+if (cef_initialized)
+{
+    tinycef_load_url(cef_url);
+    show_debug_message("[GML] ALARM 0 - URL carregada!");
+}
+else
+{
+    show_debug_message("[GML] ALARM 0 - ERRO: CEF não está inicializado!");
+}
+
+/// STEP EVENT - obj_tinycef_core
+global.sys_mscol = 1;
+if (!cef_initialized)
+{
+    exit;
+}
+
+// Processar mensagens do CEF
+tinycef_do_message_loop();
+
+// -------------------------------------------------
+// FOCO / ÁREA CEF
+// -------------------------------------------------
+
+var prev_focus = cef_has_focus;
+
+// Verificar se o mouse está sobre a área do CEF
+var mouse_over_cef = point_in_rectangle(
+    mouse_x,
+    mouse_y,
+    cef_x,
+    cef_y,
+    cef_x + cef_width,
+    cef_y + cef_height
+);
+
+// Atualizar foco quando clicar sobre o CEF
+if (mouse_over_cef && mouse_check_button_pressed(mb_left))
+{
+    cef_has_focus = true;
+}
+else if (!mouse_over_cef && mouse_check_button_pressed(mb_left))
+{
+    // Clicar fora tira o foco
+    cef_has_focus = false;
+}
+
+// Se o foco mudou, sincroniza com a DLL
+if (cef_has_focus != prev_focus)
+{
+    //tinycef_set_focus(cef_has_focus ? 1 : 0);
+
+    if (cef_has_focus)
+    {
+        // Reseta baseline para não enviar lixo antigo
+        cef_kb_prev_len = string_length(keyboard_string);
+    }
+}
+
+// -------------------------------------------------
+// MOUSE
+// -------------------------------------------------
+
+if (mouse_over_cef)
+{
+    var rel_x = mouse_x - cef_x;
+    var rel_y = mouse_y - cef_y;
+
+    // Movimento
+    tinycef_mouse_move(rel_x, rel_y);
+
+    // Botão esquerdo
+    var mouse_left_now = mouse_check_button(mb_left);
+    if (mouse_left_now && !cef_mouse_left_previous)
+    {
+        tinycef_mouse_down(rel_x, rel_y, 1);
+    }
+    else if (!mouse_left_now && cef_mouse_left_previous)
+    {
+        tinycef_mouse_up(rel_x, rel_y, 1);
+    }
+    cef_mouse_left_previous = mouse_left_now;
+
+    // Botão direito
+    var mouse_right_now = mouse_check_button(mb_right);
+    if (mouse_right_now && !cef_mouse_right_previous)
+    {
+        tinycef_mouse_down(rel_x, rel_y, 2);
+    }
+    else if (!mouse_right_now && cef_mouse_right_previous)
+    {
+        tinycef_mouse_up(rel_x, rel_y, 2);
+    }
+    cef_mouse_right_previous = mouse_right_now;
+
+    // Botão do meio
+    var mouse_middle_now = mouse_check_button(mb_middle);
+    if (mouse_middle_now && !cef_mouse_middle_previous)
+    {
+        tinycef_mouse_down(rel_x, rel_y, 3);
+    }
+    else if (!mouse_middle_now && cef_mouse_middle_previous)
+    {
+        tinycef_mouse_up(rel_x, rel_y, 3);
+    }
+    cef_mouse_middle_previous = mouse_middle_now;
+
+    // Scroll
+    if (mouse_wheel_up())
+    {
+        tinycef_mouse_wheel(rel_x, rel_y, 120);
+    }
+    if (mouse_wheel_down())
+    {
+        tinycef_mouse_wheel(rel_x, rel_y, -120);
+    }
+}
+else
+{
+    cef_mouse_left_previous   = false;
+    cef_mouse_right_previous  = false;
+    cef_mouse_middle_previous = false;
+}
+
+// ---------------------- TECLADO (RAW, CORRIGIDO) ----------------------
+
+if (cef_has_focus)
+{
+    // ======= 1. AUTO-REPEAT DE TECLAS ESPECIAIS =======
+    if (cef_ar_key != -1)
+    {
+        if (keyboard_check(cef_ar_key))
+        {
+            if (current_time >= cef_ar_timer)
+            {
+                tinycef_key_down(cef_ar_key);
+                tinycef_key_up(cef_ar_key);
+                cef_ar_timer = current_time + cef_ar_rate;
+            }
+        }
+        else
+        {
+            cef_ar_key = -1;
+        }
+    }
+
+    // ======= 2. PROCESSAR TODAS AS TECLAS =======
+    for (var k = 1; k < 256; k++)
+    {
+        var now  = keyboard_check(k);
+        var prev = cef_key_prev[k];
+
+        if (now && !prev)
+        {
+            // ------ KEY DOWN ------
+            tinycef_key_down(k);
+
+            // Início do auto-repeat para teclas especiais
+            if (array_contains(cef_special_keys, k))
+            {
+                cef_ar_key   = k;
+                cef_ar_timer = current_time + 400; // delay inicial
+            }
+        }
+        else if (!now && prev)
+        {
+            // ------ KEY UP ------
+            tinycef_key_up(k);
+
+            if (cef_ar_key == k)
+            {
+                cef_ar_key = -1;
+            }
+        }
+
+        // Atualiza histórico
+        cef_key_prev[k] = now;
+    }
+
+    // ======= 3. TEXTO REAL (keyboard_string) =======
+    var ks  = keyboard_string;
+    var len = string_length(ks);
+
+    if (len > cef_kb_prev_len)
+    {
+        for (var i = cef_kb_prev_len + 1; i <= len; i++)
+        {
+            var ch   = string_char_at(ks, i);
+            var code = ord(ch);
+            if (code > 0)
+                tinycef_char(code);
+        }
+    }
+
+    cef_kb_prev_len = len;
+}
+else
+{
+    cef_kb_prev_len = string_length(keyboard_string);
+}
+
+
+// -------------------------------------------------
+// FRAME / RENDER
+// -------------------------------------------------
+
+if (tinycef_frame_ready() == 1)
+{
+    var buffer_addr = buffer_get_address(cef_buffer);
+    tinycef_set_target_buffer(buffer_addr);
+
+    if (tinycef_copy_frame(buffer_get_size(cef_buffer)))
+    {
+        cef_has_new_frame = true;
+    }
+}
+
+/// DESTROY - obj_tinycef_core
+show_debug_message("[GML] Destroy TinyCEF browser");
+
+if (cef_initialized)
+{
+    tinycef_close_browser();
+    cef_initialized = false;
+}
+if (buffer_exists(cef_buffer)){buffer_delete(cef_buffer);}
+if (surface_exists(cef_surface)){surface_free(cef_surface);}
+
+/// ALARM 0 EVENT - obj_tinycef_core
+show_debug_message("[GML] ALARM 0 - Carregando URL: " + cef_url);
+
+if (cef_initialized)
+{
+    tinycef_load_url(cef_url);
+    show_debug_message("[GML] ALARM 0 - URL carregada!");
+}
+else
+{
+    show_debug_message("[GML] ALARM 0 - ERRO: CEF não está inicializado!");
+}
+
+/// DRAW EVENT
+if (!cef_initialized)
+{
+    draw_text(global.sur_x + 16, global.sur_y + 16, "If you're reading this, TinyCEF failed to start");
+    exit;
+}
+
+// 1. Criar surface se não existir
+if (!surface_exists(cef_surface))
+{
+    show_debug_message("[GML] DRAW - Criando surface " + string(cef_width) + "x" + string(cef_height));
+    cef_surface = surface_create(cef_width, cef_height);
+    
+    // Limpamos a surface assim que ela nasce
+    surface_set_target(cef_surface);
+    draw_clear_alpha(c_black, 0);
+    surface_reset_target();
+}
+
+// 2. Aplicar o frame novo vindo da DLL
+if (cef_has_new_frame)
+{
+    cef_has_new_frame = false;
+    
+    // Copia o buffer BGRA/RGBA para a surface do GM
+    buffer_set_surface(cef_buffer, cef_surface, 0);
+}
+
+// 3. Finalmente desenhamos a surface na posição configurada
+draw_surface(cef_surface, cef_x, cef_y);
+
+// Info de debug
+//draw_set_color(c_white);
+
