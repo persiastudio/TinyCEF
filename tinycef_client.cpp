@@ -2,19 +2,28 @@
 #include "tinycef_client.h"
 #include "tinycef_bridge.h"
 #include "include/cef_urlrequest.h"
+#include "include/cef_task.h"
+#include "include/cef_image.h"
 #include "include/wrapper/cef_helpers.h"
 #include <string>
+#include <atomic>
+#include <mutex>
 
 // Variáveis globais para URL, título e favicon
 extern std::string g_current_url;
 extern std::string g_current_title;
 extern bool g_url_changed;
 extern bool g_title_changed;
-
-static std::vector<uint8_t> g_favicon_data;
-static int g_favicon_width = 0;
-static int g_favicon_height = 0;
-static bool g_favicon_changed = false;
+extern std::mutex g_state_mutex;
+extern std::vector<uint8_t> g_favicon_data;
+extern std::vector<uint8_t> g_favicon_rgba_data;
+extern int g_favicon_width;
+extern int g_favicon_height;
+extern bool g_favicon_changed;
+extern std::atomic<bool> g_can_go_back;
+extern std::atomic<bool> g_can_go_forward;
+extern CefRefPtr<CefBrowser> g_browser;
+extern std::atomic<bool> g_browser_created;
 
 static void DebugLog(const char* message)
 {
@@ -32,7 +41,58 @@ static void DebugLogFormat(const char* format, ...)
     DebugLog(buffer);
 }
 
-// CORREÇÃO: Helper class com gerenciamento adequado de memória
+// Helper task to decode PNG -> RGBA on the CEF UI thread
+class FaviconDecodeTask : public CefTask
+{
+public:
+    explicit FaviconDecodeTask(std::vector<uint8_t> png_data)
+        : png_data_(std::move(png_data))
+    {
+    }
+
+    void Execute() override
+    {
+        if (png_data_.empty())
+            return;
+
+        CefRefPtr<CefImage> image = CefImage::CreateImage();
+        if (!image->AddPNG(png_data_.data(), png_data_.size(), 1.0f))
+        {
+            DebugLog("[TinyCEF] FaviconDecodeTask - Falha ao decodificar PNG");
+            return;
+        }
+
+        int width = 0;
+        int height = 0;
+        std::vector<unsigned char> rgba;
+        if (!image->GetAsBitmap(1.0f, CEF_COLOR_TYPE_RGBA_8888, CEF_ALPHA_TYPE_PREMULTIPLIED, width, height, rgba))
+        {
+            DebugLog("[TinyCEF] FaviconDecodeTask - Falha ao converter para RGBA");
+            return;
+        }
+
+        const size_t expected_size = static_cast<size_t>(width) * height * 4;
+        if (rgba.size() != expected_size)
+        {
+            DebugLog("[TinyCEF] FaviconDecodeTask - Tamanho RGBA inesperado");
+            return;
+        }
+
+        std::lock_guard<std::mutex> lock(g_state_mutex);
+        g_favicon_data = std::move(png_data_);
+        g_favicon_width = width;
+        g_favicon_height = height;
+        g_favicon_rgba_data = std::move(rgba);
+        g_favicon_changed = true;
+    }
+
+private:
+    std::vector<uint8_t> png_data_;
+
+    IMPLEMENT_REFCOUNTING(FaviconDecodeTask);
+};
+
+// CORREÇÃO: Helper class com gerenciamento adequado de memória e despacho para UI
 class FaviconDownloader : public CefURLRequestClient
 {
 public:
@@ -52,7 +112,7 @@ public:
         if (request->GetRequestStatus() == UR_SUCCESS && request->GetResponse()->GetStatus() == 200)
         {
             DebugLogFormat("[TinyCEF] Favicon baixado com sucesso - %zu bytes", m_data.size());
-            ProcessFaviconData();
+            CefPostTask(TID_UI, new FaviconDecodeTask(std::move(m_data)));
         }
         else
         {
@@ -93,37 +153,6 @@ public:
         return false;
     }
 
-private:
-    void ProcessFaviconData()
-    {
-        if (m_data.size() < 8 ||
-            m_data[0] != 0x89 || m_data[1] != 0x50 || m_data[2] != 0x4E || m_data[3] != 0x47)
-        {
-            DebugLog("[TinyCEF] Formato de favicon não suportado (apenas PNG)");
-            return;
-        }
-
-        if (m_data.size() < 24)
-        {
-            DebugLog("[TinyCEF] PNG inválido - muito pequeno");
-            return;
-        }
-
-        int width = (m_data[16] << 24) | (m_data[17] << 16) | (m_data[18] << 8) | m_data[19];
-        int height = (m_data[20] << 24) | (m_data[21] << 16) | (m_data[22] << 8) | m_data[23];
-
-        DebugLogFormat("[TinyCEF] Favicon PNG detectado - %dx%d", width, height);
-
-        // CORREÇÃO: Limpar favicon antigo antes de armazenar novo
-        g_favicon_data.clear();
-        g_favicon_data.shrink_to_fit();
-
-        g_favicon_data = m_data;
-        g_favicon_width = width;
-        g_favicon_height = height;
-        g_favicon_changed = true;
-    }
-
     std::vector<uint8_t> m_data;
     bool m_complete;
 
@@ -160,6 +189,14 @@ void TinyCEFClient::OnAfterCreated(CefRefPtr<CefBrowser> browser)
         m_browser = browser;
         DebugLog("[TinyCEF] TinyCEFClient::OnAfterCreated - Browser armazenado");
     }
+
+    g_browser = browser;
+    g_browser_created = (browser != nullptr);
+    if (browser)
+    {
+        g_can_go_back = browser->CanGoBack();
+        g_can_go_forward = browser->CanGoForward();
+    }
 }
 
 bool TinyCEFClient::DoClose(CefRefPtr<CefBrowser> browser)
@@ -177,7 +214,22 @@ void TinyCEFClient::OnBeforeClose(CefRefPtr<CefBrowser> browser)
     m_favicon_data.shrink_to_fit();
     m_favicon_url.clear();
 
+    {
+        std::lock_guard<std::mutex> lock(g_state_mutex);
+        g_favicon_data.clear();
+        g_favicon_data.shrink_to_fit();
+        g_favicon_rgba_data.clear();
+        g_favicon_rgba_data.shrink_to_fit();
+        g_favicon_width = 0;
+        g_favicon_height = 0;
+        g_favicon_changed = false;
+    }
+
     m_browser = nullptr;
+    g_browser = nullptr;
+    g_browser_created = false;
+    g_can_go_back = false;
+    g_can_go_forward = false;
 }
 
 bool TinyCEFClient::OnBeforePopup(
@@ -342,12 +394,20 @@ void TinyCEFClient::OnLoadError(CefRefPtr<CefBrowser> browser,
     }
 }
 
+void TinyCEFClient::OnLoadingStateChange(CefRefPtr<CefBrowser> browser, bool isLoading, bool canGoBack, bool canGoForward)
+{
+    (void)isLoading;
+    g_can_go_back = canGoBack;
+    g_can_go_forward = canGoForward;
+}
+
 void TinyCEFClient::OnAddressChange(CefRefPtr<CefBrowser> browser,
     CefRefPtr<CefFrame> frame,
     const CefString& url)
 {
     if (frame->IsMain())
     {
+        std::lock_guard<std::mutex> lock(g_state_mutex);
         g_current_url = url.ToString();
         g_url_changed = true;
         DebugLogFormat("[TinyCEF] TinyCEFClient::OnAddressChange - URL: %s", g_current_url.c_str());
@@ -357,6 +417,7 @@ void TinyCEFClient::OnAddressChange(CefRefPtr<CefBrowser> browser,
 void TinyCEFClient::OnTitleChange(CefRefPtr<CefBrowser> browser,
     const CefString& title)
 {
+    std::lock_guard<std::mutex> lock(g_state_mutex);
     g_current_title = title.ToString();
     g_title_changed = true;
     DebugLogFormat("[TinyCEF] TinyCEFClient::OnTitleChange - Título: %s", g_current_title.c_str());
