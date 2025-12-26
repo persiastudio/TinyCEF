@@ -4,7 +4,6 @@
 #include "include/cef_urlrequest.h"
 #include "include/cef_task.h"
 #include "include/cef_image.h"
-#include "include/cef_binary_value.h"
 #include "include/cef_values.h"
 #include "include/wrapper/cef_helpers.h"
 #include <string>
