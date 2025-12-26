@@ -27,7 +27,7 @@ extern "C"
     TINYCEF_API double tinycef_close_browser();
 
     // Processamento
-    TINYCEF_API double tinycef_set_target_buffer(void* dst);
+    TINYCEF_API double tinycef_set_target_buffer(double dst_ptr);
     TINYCEF_API double tinycef_copy_frame(double maxSize);
     TINYCEF_API double tinycef_frame_ready();
     TINYCEF_API double tinycef_do_message_loop_work(); // OBSOLETO: agora é interno
@@ -56,8 +56,8 @@ extern "C"
     TINYCEF_API double tinycef_get_favicon_width_px();
     TINYCEF_API double tinycef_get_favicon_height_px();
     TINYCEF_API double tinycef_get_favicon_rgba_size();
-    TINYCEF_API double tinycef_copy_favicon(void* dst, double maxSize);
-    TINYCEF_API double tinycef_copy_favicon_rgba(void* dst, double maxSize);
+    TINYCEF_API double tinycef_copy_favicon(double dst_ptr, double maxSize);
+    TINYCEF_API double tinycef_copy_favicon_rgba(double dst_ptr, double maxSize);
 
     // Mouse
     TINYCEF_API double tinycef_mouse_move(double x, double y);

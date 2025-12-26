@@ -13,6 +13,7 @@
 #include <atomic>
 #include <functional>
 #include <mutex>
+#include <cstdint>
 
 #include "tinycef.h"
 #include "tinycef_app.h"
@@ -43,8 +44,8 @@ static void DebugLogFormat(const char* format, ...)
 std::mutex g_state_mutex;
 std::string g_current_url;
 std::string g_current_title;
-bool g_url_changed;
-bool g_title_changed;
+bool g_url_changed = false;
+bool g_title_changed = false;
 
 std::vector<uint8_t> g_favicon_data;
 std::vector<uint8_t> g_favicon_rgba_data;
@@ -410,17 +411,6 @@ extern "C"
         if (!g_browser_created)
             return 0.0;
 
-        PostToUI([]()
-        {
-            if (!g_browser)
-            {
-                g_can_go_back = false;
-                return;
-            }
-
-            g_can_go_back = g_browser->CanGoBack();
-        });
-
         return g_can_go_back.load() ? 1.0 : 0.0;
     }
 
@@ -428,17 +418,6 @@ extern "C"
     {
         if (!g_browser_created)
             return 0.0;
-
-        PostToUI([]()
-        {
-            if (!g_browser)
-            {
-                g_can_go_forward = false;
-                return;
-            }
-
-            g_can_go_forward = g_browser->CanGoForward();
-        });
 
         return g_can_go_forward.load() ? 1.0 : 0.0;
     }
@@ -465,14 +444,15 @@ extern "C"
         }) ? 1.0 : 0.0;
     }
 
-    TINYCEF_API double tinycef_set_target_buffer(void* dst)
+    TINYCEF_API double tinycef_set_target_buffer(double dst_ptr)
     {
-        if (!dst)
+        auto ptr = reinterpret_cast<void*>(static_cast<uintptr_t>(dst_ptr));
+        if (!ptr)
         {
             g_target_buffer = nullptr;
             return 0.0;
         }
-        g_target_buffer = dst;
+        g_target_buffer = ptr;
         return 1.0;
     }
 
@@ -560,7 +540,25 @@ extern "C"
         const int btn = static_cast<int>(button);
         g_lmb_down = (btn == 1);
 
-        return PostToUI([ix, iy, btn]()
+        int modifiers = 0;
+        CefBrowserHost::MouseButtonType btn_type = MBT_LEFT;
+        if (btn == 1)
+        {
+            modifiers = EVENTFLAG_LEFT_MOUSE_BUTTON;
+            btn_type = MBT_LEFT;
+        }
+        else if (btn == 2)
+        {
+            modifiers = EVENTFLAG_RIGHT_MOUSE_BUTTON;
+            btn_type = MBT_RIGHT;
+        }
+        else if (btn == 3)
+        {
+            modifiers = EVENTFLAG_MIDDLE_MOUSE_BUTTON;
+            btn_type = MBT_MIDDLE;
+        }
+
+        return PostToUI([ix, iy, btn_type, modifiers]()
         {
             if (!g_browser)
                 return;
@@ -572,11 +570,7 @@ extern "C"
             CefMouseEvent mouse_event;
             mouse_event.x = ix;
             mouse_event.y = iy;
-            mouse_event.modifiers = EVENTFLAG_LEFT_MOUSE_BUTTON;
-
-            CefBrowserHost::MouseButtonType btn_type = MBT_LEFT;
-            if (btn == 2) btn_type = MBT_RIGHT;
-            if (btn == 3) btn_type = MBT_MIDDLE;
+            mouse_event.modifiers = modifiers;
 
             host->SendMouseClickEvent(mouse_event, btn_type, false, 1);
         }) ? 1.0 : 0.0;
@@ -590,9 +584,27 @@ extern "C"
         const int ix = static_cast<int>(x);
         const int iy = static_cast<int>(y);
         const int btn = static_cast<int>(button);
-        g_lmb_down = false;
+        g_lmb_down = (btn == 1) ? false : g_lmb_down.load();
 
-        return PostToUI([ix, iy, btn]()
+        int modifiers = 0;
+        CefBrowserHost::MouseButtonType btn_type = MBT_LEFT;
+        if (btn == 1)
+        {
+            modifiers = EVENTFLAG_LEFT_MOUSE_BUTTON;
+            btn_type = MBT_LEFT;
+        }
+        else if (btn == 2)
+        {
+            modifiers = EVENTFLAG_RIGHT_MOUSE_BUTTON;
+            btn_type = MBT_RIGHT;
+        }
+        else if (btn == 3)
+        {
+            modifiers = EVENTFLAG_MIDDLE_MOUSE_BUTTON;
+            btn_type = MBT_MIDDLE;
+        }
+
+        return PostToUI([ix, iy, btn_type, modifiers]()
         {
             if (!g_browser)
                 return;
@@ -604,11 +616,7 @@ extern "C"
             CefMouseEvent mouse_event;
             mouse_event.x = ix;
             mouse_event.y = iy;
-            mouse_event.modifiers = 0;
-
-            CefBrowserHost::MouseButtonType btn_type = MBT_LEFT;
-            if (btn == 2) btn_type = MBT_RIGHT;
-            if (btn == 3) btn_type = MBT_MIDDLE;
+            mouse_event.modifiers = modifiers;
 
             host->SendMouseClickEvent(mouse_event, btn_type, true, 1);
         }) ? 1.0 : 0.0;
@@ -809,8 +817,9 @@ extern "C"
         return static_cast<double>(g_favicon_rgba_data.size());
     }
 
-    TINYCEF_API double tinycef_copy_favicon(void* dst, double maxSize)
+    TINYCEF_API double tinycef_copy_favicon(double dst_ptr, double maxSize)
     {
+        auto dst = reinterpret_cast<void*>(static_cast<uintptr_t>(dst_ptr));
         if (!dst)
             return 0.0;
 
@@ -828,8 +837,9 @@ extern "C"
         return static_cast<double>(size);
     }
 
-    TINYCEF_API double tinycef_copy_favicon_rgba(void* dst, double maxSize)
+    TINYCEF_API double tinycef_copy_favicon_rgba(double dst_ptr, double maxSize)
     {
+        auto dst = reinterpret_cast<void*>(static_cast<uintptr_t>(dst_ptr));
         if (!dst)
             return 0.0;
 
