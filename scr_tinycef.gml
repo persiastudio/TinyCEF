@@ -1,7 +1,7 @@
 //DLL e Runtime
 function tinycef_start_dll()
 {
-	show_debug_message("[TinyCEF DLL - V1.14.1 | CEF 143.0.13]");
+	show_debug_message("[TinyCEF DLL - V1.14.2 | CEF 143.0.13]");
 	show_debug_message("[TinyCEF DLL] Starting TinyCEF DLL...");
 	
 	//Define a macro que aponta pra DLL
@@ -17,6 +17,7 @@ function tinycef_start_dll()
 	//Locales
 	global.cef_fn_set_locale = 
 	external_define(DLL, "tinycef_set_locale", dll_cdecl, ty_real, 1, ty_string);
+	
 	
 	//Framerate
 	global.cef_fn_set_framerate = 
@@ -40,9 +41,6 @@ function tinycef_start_dll()
 	
     global.cef_fn_frame_ready = 
 	external_define(DLL, "tinycef_frame_ready", dll_cdecl, ty_real, 0);
-	
-	global.cef_fn_do_message_loop = 
-	external_define(DLL, "tinycef_do_message_loop_work", dll_cdecl, ty_real, 0);
 	
 	
 	// URL e Título
@@ -212,11 +210,6 @@ function tinycef_close_browser() //Fechar browser atual (mantém CEF runtime ati
 {
     show_debug_message("[TinyCEF Browser Handler] Closing browser instance...");
     return external_call(global.cef_fn_close_browser);
-}
-
-function tinycef_do_message_loop()
-{
-    return external_call(global.cef_fn_do_message_loop);
 }
 
 function tinycef_frame_ready()
