@@ -1,7 +1,7 @@
 //DLL e Runtime
 function tinycef_start_dll()
 {
-	show_debug_message("[TinyCEF DLL - V1.12.1 | CEF 142.0.14]");
+	show_debug_message("[TinyCEF DLL - V1.14.1 | CEF 143.0.13]");
 	show_debug_message("[TinyCEF DLL] Starting TinyCEF DLL...");
 	
 	//Define a macro que aponta pra DLL
@@ -17,6 +17,10 @@ function tinycef_start_dll()
 	//Locales
 	global.cef_fn_set_locale = 
 	external_define(DLL, "tinycef_set_locale", dll_cdecl, ty_real, 1, ty_string);
+	
+	//Framerate
+	global.cef_fn_set_framerate = 
+	external_define(DLL, "tinycef_set_framerate", dll_cdecl, ty_real, 1, ty_real);
 	
 	
 	//Criador e fechador de browser 
@@ -57,6 +61,26 @@ function tinycef_start_dll()
 	global.cef_fn_title_changed = 
 	external_define(DLL, "tinycef_title_changed", dll_cdecl, ty_real, 0);
     
+	
+	// Navegação (NOVO)
+	global.cef_fn_go_back = 
+	external_define(DLL, "tinycef_go_back", dll_cdecl, ty_real, 0);
+	
+	global.cef_fn_go_forward = 
+	external_define(DLL, "tinycef_go_forward", dll_cdecl, ty_real, 0);
+	
+	global.cef_fn_can_go_back = 
+	external_define(DLL, "tinycef_can_go_back", dll_cdecl, ty_real, 0);
+	
+	global.cef_fn_can_go_forward = 
+	external_define(DLL, "tinycef_can_go_forward", dll_cdecl, ty_real, 0);
+	
+	global.cef_fn_reload = 
+	external_define(DLL, "tinycef_reload", dll_cdecl, ty_real, 0);
+	
+	global.cef_fn_stop_load = 
+	external_define(DLL, "tinycef_stop_load", dll_cdecl, ty_real, 0);
+	
 	
     // Favicon
     global.cef_fn_favicon_changed = 
@@ -115,6 +139,12 @@ function tinycef_set_locale(locale) // Definir locale (DEVE ser chamado ANTES de
 	    show_debug_message("[TinyCEF RT] Locale \"" + locale + "\" was set.");
 	    return external_call(global.cef_fn_set_locale, locale);
 	}
+}
+
+function tinycef_set_framerate(fr)
+{
+    show_debug_message("[TinyCEF Browser Handler] Setting framerate: " + string(fr));
+    return external_call(global.cef_fn_set_framerate, fr);
 }
 
 function tinycef_init(width, height)
@@ -229,6 +259,44 @@ function tinycef_title_changed()
 {
     return external_call(global.cef_fn_title_changed);
 }
+
+// ========== NAVEGAÇÃO (NOVO) ==========
+
+function tinycef_go_back()
+{
+    show_debug_message("[TinyCEF Browser Handler] Going back");
+    return external_call(global.cef_fn_go_back);
+}
+
+function tinycef_go_forward()
+{
+    show_debug_message("[TinyCEF Browser Handler] Going forward");
+    return external_call(global.cef_fn_go_forward);
+}
+
+function tinycef_can_go_back()
+{
+    return external_call(global.cef_fn_can_go_back);
+}
+
+function tinycef_can_go_forward()
+{
+    return external_call(global.cef_fn_can_go_forward);
+}
+
+function tinycef_reload()
+{
+    show_debug_message("[TinyCEF Browser Handler] Reloading page");
+    return external_call(global.cef_fn_reload);
+}
+
+function tinycef_stop_load()
+{
+    show_debug_message("[TinyCEF Browser Handler] Stopping load");
+    return external_call(global.cef_fn_stop_load);
+}
+
+// ========== FIM NAVEGAÇÃO ==========
 
 function tinycef_favicon_changed()
 {
