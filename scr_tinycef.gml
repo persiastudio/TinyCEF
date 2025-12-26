@@ -240,7 +240,18 @@ function tinycef_get_url()
 
 function tinycef_get_title()
 {
-    return external_call(global.cef_fn_get_title);
+    var t = external_call(global.cef_fn_get_title);
+	var final_t = "";
+	if t == "about:blank"
+	{
+		//Nova Guia
+		final_t = global.systext[global.language][9,0];
+	}
+	else
+	{
+		final_t = t;
+	}
+	return final_t;
 }
 
 function tinycef_url_changed()
@@ -308,12 +319,17 @@ function tinycef_copy_favicon(buffer_ptr, max_size)
 
 function tinycef_store_favicon(tab_index)
 {
-    // Obter tamanho do PNG
-    var size = tinycef_get_favicon_size();
+    show_debug_message("╔════════════════════════════════════════════╗");
+    show_debug_message("║  tinycef_store_favicon(" + string(tab_index) + ")");
+    show_debug_message("╚════════════════════════════════════════════╝");
 
-    // Sem favicon → limpar surface anterior
+    var size = tinycef_get_favicon_size();
+    show_debug_message("[FAVICON] 1. Tamanho obtido: " + string(size) + " bytes");
+
     if (size <= 0)
     {
+        show_debug_message("[FAVICON] ✗ Sem favicon (size <= 0)");
+
         if (surface_exists(global.browser_favicon_surface[tab_index]))
         {
             surface_free(global.browser_favicon_surface[tab_index]);
@@ -324,12 +340,17 @@ function tinycef_store_favicon(tab_index)
         return;
     }
 
+    show_debug_message("[FAVICON] 2. Criando buffer de " + string(size) + " bytes");
     var buff = buffer_create(size, buffer_fixed, 1);
     var _ptr = buffer_get_address(buff);
 
-    // Copiar PNG → buffer
-    if (tinycef_copy_favicon(_ptr, size) <= 0)
+    show_debug_message("[FAVICON] 3. Copiando dados da DLL...");
+    var copied = tinycef_copy_favicon(_ptr, size);
+    show_debug_message("[FAVICON] 4. Bytes copiados: " + string(copied));
+
+    if (copied <= 0)
     {
+        show_debug_message("[FAVICON] ✗ Falha ao copiar");
         buffer_delete(buff);
 
         if (surface_exists(global.browser_favicon_surface[tab_index]))
@@ -342,14 +363,149 @@ function tinycef_store_favicon(tab_index)
         return;
     }
 
+    // ⭐ CRÍTICO: como a DLL escreveu direto na memória, o GM não atualiza o "used size".
+    // buffer_save() salva o "used size", então precisamos setar manualmente.
+    buffer_set_used_size(buff, copied);
+
     buffer_seek(buff, buffer_seek_start, 0);
 
-    // Criar surface 16×16
+    var sig = [];
+    for (var i = 0; i < 8; i++)
+    {
+        sig[i] = buffer_read(buff, buffer_u8);
+    }
+
+    show_debug_message("[FAVICON] 5. Assinatura PNG completa:");
+    show_debug_message("       [0-3]: " + string(sig[0]) + "," + string(sig[1]) + "," +
+                      string(sig[2]) + "," + string(sig[3]));
+    show_debug_message("       [4-7]: " + string(sig[4]) + "," + string(sig[5]) + "," +
+                      string(sig[6]) + "," + string(sig[7]));
+    show_debug_message("       Esperado: 137,80,78,71,13,10,26,10");
+
+    if (sig[0] != 137 || sig[1] != 80 || sig[2] != 78 || sig[3] != 71 ||
+        sig[4] != 13  || sig[5] != 10 || sig[6] != 26 || sig[7] != 10)
+    {
+        show_debug_message("[FAVICON] ✗ Assinatura PNG inválida!");
+        buffer_delete(buff);
+
+        if (surface_exists(global.browser_favicon_surface[tab_index]))
+        {
+            surface_free(global.browser_favicon_surface[tab_index]);
+        }
+
+        global.browser_favicon_surface[tab_index] = -1;
+        global.browser_favicon_valid[tab_index] = false;
+        return;
+    }
+
+    show_debug_message("[FAVICON]    ✓ Assinatura PNG completa e válida!");
+
+    buffer_seek(buff, buffer_seek_start, 16);
+
+    var width = (buffer_read(buff, buffer_u8) << 24) |
+                (buffer_read(buff, buffer_u8) << 16) |
+                (buffer_read(buff, buffer_u8) << 8)  |
+                 buffer_read(buff, buffer_u8);
+
+    var height = (buffer_read(buff, buffer_u8) << 24) |
+                 (buffer_read(buff, buffer_u8) << 16) |
+                 (buffer_read(buff, buffer_u8) << 8)  |
+                  buffer_read(buff, buffer_u8);
+
+    show_debug_message("[FAVICON] 6. Dimensões do PNG: " + string(width) + "×" + string(height));
+
+    var bit_depth = buffer_read(buff, buffer_u8);
+    var color_type = buffer_read(buff, buffer_u8);
+
+    show_debug_message("[FAVICON] 7. Bit depth: " + string(bit_depth));
+    // show_debug_message("[FAVICON] 8. Color type: " + string(color_type));
+
+    buffer_seek(buff, buffer_seek_start, 0);
+
+    var temp_filename = "temp_favicon_" + string(tab_index) + ".png";
+    show_debug_message("[FAVICON] 9. Salvando: " + temp_filename);
+
+    buffer_save(buff, temp_filename);
+    buffer_delete(buff);
+
+    if (!file_exists(temp_filename))
+    {
+        show_debug_message("[FAVICON] ✗ Arquivo não foi criado!");
+
+        if (surface_exists(global.browser_favicon_surface[tab_index]))
+        {
+            surface_free(global.browser_favicon_surface[tab_index]);
+        }
+
+        global.browser_favicon_surface[tab_index] = -1;
+        global.browser_favicon_valid[tab_index] = false;
+        return;
+    }
+
+    var file_size = 0;
+    var test_buff = buffer_load(temp_filename);
+    if (test_buff != -1)
+    {
+        file_size = buffer_get_size(test_buff);
+        buffer_delete(test_buff);
+    }
+
+    show_debug_message("[FAVICON] 10. Arquivo criado! Tamanho: " + string(file_size) + " bytes");
+
+    if (file_size != copied)
+    {
+        show_debug_message("[FAVICON] ⚠️ AVISO: Tamanho do arquivo difere do copiado!");
+        show_debug_message("[FAVICON]    Copiado: " + string(copied) + " bytes");
+        show_debug_message("[FAVICON]    Obtido: " + string(file_size) + " bytes");
+    }
+
+    show_debug_message("[FAVICON] 11. Tentando carregar sprite...");
+
+    var temp_sprite = -1;
+
+    show_debug_message("[FAVICON]     Tentativa 1: sprite_add(removeback=false, smooth=false)");
+    temp_sprite = sprite_add(temp_filename, 0, false, false, 0, 0);
+
+    if (temp_sprite == -1)
+    {
+        show_debug_message("[FAVICON]     Tentativa 2: sprite_add(removeback=true, smooth=false)");
+        temp_sprite = sprite_add(temp_filename, 0, true, false, 0, 0);
+    }
+
+    if (temp_sprite == -1)
+    {
+        show_debug_message("[FAVICON]     Tentativa 3: sprite_add(removeback=false, smooth=true)");
+        temp_sprite = sprite_add(temp_filename, 0, false, true, 0, 0);
+    }
+
+    if (temp_sprite == -1)
+    {
+        show_debug_message("[FAVICON] ✗ TODAS as tentativas de sprite_add() falharam!");
+        show_debug_message("[FAVICON] ✗ O arquivo PNG está corrompido ou em formato não suportado");
+        show_debug_message("[FAVICON]    → Arquivo salvo em: " + temp_filename);
+
+        if (surface_exists(global.browser_favicon_surface[tab_index]))
+        {
+            surface_free(global.browser_favicon_surface[tab_index]);
+        }
+
+        global.browser_favicon_surface[tab_index] = -1;
+        global.browser_favicon_valid[tab_index] = false;
+        return;
+    }
+
+    show_debug_message("[FAVICON] 12. ✓ Sprite carregado: ID=" + string(temp_sprite));
+    show_debug_message("[FAVICON]     Dimensões: " +
+                      string(sprite_get_width(temp_sprite)) + "×" +
+                      string(sprite_get_height(temp_sprite)));
+
     var surf = surface_create(16, 16);
 
     if (!surface_exists(surf))
     {
-        buffer_delete(buff);
+        show_debug_message("[FAVICON] ✗ Falha ao criar surface!");
+        sprite_delete(temp_sprite);
+        file_delete(temp_filename);
 
         if (surface_exists(global.browser_favicon_surface[tab_index]))
         {
@@ -361,36 +517,31 @@ function tinycef_store_favicon(tab_index)
         return;
     }
 
-    // Desenha PNG no surface
-    var ok = buffer_set_surface(buff, surf, 0);
-    buffer_delete(buff);
+    show_debug_message("[FAVICON] 13. Desenhando sprite → surface...");
+    surface_set_target(surf);
+    draw_clear_alpha(c_black, 0);
+	gpu_set_texfilter(1);
+    draw_sprite_stretched(temp_sprite, 0, 0, 0, 16, 16);
+	gpu_set_texfilter(0);
+    surface_reset_target();
 
-    if (!ok)
-    {
-        surface_free(surf);
+    sprite_delete(temp_sprite);
+    file_delete(temp_filename);
+    show_debug_message("[FAVICON] 14. Sprite e arquivo temporário deletados");
 
-        if (surface_exists(global.browser_favicon_surface[tab_index]))
-        {
-            surface_free(global.browser_favicon_surface[tab_index]);
-        }
-
-        global.browser_favicon_surface[tab_index] = -1;
-        global.browser_favicon_valid[tab_index] = false;
-        return;
-    }
-
-    // Apagar antigo surface
     if (surface_exists(global.browser_favicon_surface[tab_index]))
     {
         surface_free(global.browser_favicon_surface[tab_index]);
     }
 
-    // Registrar novo favicon
     global.browser_favicon_surface[tab_index] = surf;
     global.browser_favicon_valid[tab_index] = true;
 
-    show_debug_message("[TinyBox Tabs] Favicon atualizado no índice " + string(tab_index));
+    show_debug_message("[FAVICON] ✓✓✓ SUCESSO! ✓✓✓");
+    show_debug_message("[FAVICON] Surface: " + string(surf));
+    show_debug_message("╚════════════════════════════════════════════╝");
 }
+
 
 //Peripheral Input
 function tinycef_mouse_move(x, y)
@@ -507,7 +658,7 @@ function tinycef_tabs_reinit_locale(locale, w, h) // Reinicializar todas as abas
     return true;
 }
 
-function tinycef_tabs_new(url, width, height) //Criar nova aba
+function tinycef_tabs_new(url, width, height, _layer) //Criar nova aba
 {
     // Verificar limite de abas
     if (array_length(global.browser_tabs) >= global.browser_max_tabs)
@@ -519,21 +670,7 @@ function tinycef_tabs_new(url, width, height) //Criar nova aba
     show_debug_message("[TinyCEF Tab Handler] Criando nova aba: " + url);
     
     // Criar instância do browser
-	var ltc; //Layer To Create
-	for(i=0;i!=global.current_box;i++)
-	{
-		switch(i)
-		{
-								case 0: ltc = Box_1; break; 
-			case 1:  ltc = Box_1;  break;		case 2: ltc = Box_2; break;
-			case 3:  ltc = Box_3;  break;		case 4: ltc = Box_4; break;
-			case 5:  ltc = Box_5;  break;		case 6: ltc = Box_6; break;
-			case 7:  ltc = Box_7;  break;		case 8: ltc = Box_8; break;
-			case 9:	 ltc = Box_9;  break;		case 10: ltc = Box_10; break;
-			case 11: ltc = Box_11; break;		case 12: ltc = Box_12; break;
-		}
-	}
-    var browser_inst = instance_create_layer(global.sur_x, global.cef_y, ltc, obj_tinycef_core);
+    var browser_inst = instance_create_layer(global.sur_x, global.cef_y, _layer, obj_tinycef_core);
     
     with (browser_inst)
     {
@@ -692,57 +829,45 @@ function tinycef_tabs_count() //Contar abas
     return array_length(global.browser_tabs);
 }
 
-function tinycef_tabs_update_info(browser_instance) //Atualizar URL/Título/Favicon da aba (chamar quando CEF notificar mudança)
+function tinycef_tabs_update_info(browser_instance)
 {
-    // Verificar se URL mudou
+    var idx = -1;
+
+    for (var i = 0; i < array_length(global.browser_tabs); i++)
+    {
+        if (global.browser_tabs[i].instance == browser_instance)
+        {
+            idx = i;
+            break;
+        }
+    }
+
+    if (idx < 0)
+    {
+        return;
+    }
+
+    var tab = global.browser_tabs[idx];
+
     if (tinycef_url_changed())
     {
-        var new_url = tinycef_get_url();
-        
-        for (var i = 0; i < array_length(global.browser_tabs); i++)
-        {
-            var tab = global.browser_tabs[i];
-            if (tab.instance == browser_instance)
-            {
-                tab.url = new_url;
-                show_debug_message("[TinyBox Tabs] URL atualizada na aba " + string(i) + ": " + new_url);
-                break;
-            }
-        }
+        tab.url = tinycef_get_url();
+        show_debug_message("[TinyBox Tabs] URL atualizada na aba " + string(idx) + ": " + tab.url);
     }
-    
-    // Verificar se título mudou
+
     if (tinycef_title_changed())
     {
-        var new_title = tinycef_get_title();
-        
-        for (var i = 0; i < array_length(global.browser_tabs); i++)
-        {
-            var tab = global.browser_tabs[i];
-            if (tab.instance == browser_instance)
-            {
-                tab.title = new_title;
-                show_debug_message("[TinyBox Tabs] Título atualizado na aba " + string(i) + ": " + new_title);
-                break;
-            }
-        }
+		tab.title = tinycef_get_title();
+        show_debug_message("[TinyBox Tabs] Título atualizado na aba " + string(idx) + ": " + tab.title);
     }
-    
-	// Verificar se favicon mudou
-	if (tinycef_favicon_changed())
-	{
-	    for (var i = 0; i < array_length(global.browser_tabs); i++)
-	    {
-	        var tab = global.browser_tabs[i];
 
-	        if (tab.instance == browser_instance)
-	        {
-	            tinycef_store_favicon(i);
-	            break;
-	        }
-	    }
-	}
+    if (tinycef_favicon_changed())
+    {
+        show_debug_message("[TinyBox Tabs] Favicon mudou na aba " + string(idx));
+        tinycef_store_favicon(idx);
+    }
 }
+
 
 function tinycef_tabs_cleanup()
 {
