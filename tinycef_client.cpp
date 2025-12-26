@@ -4,10 +4,13 @@
 #include "include/cef_urlrequest.h"
 #include "include/cef_task.h"
 #include "include/cef_image.h"
+#include "include/cef_binary_value.h"
+#include "include/cef_values.h"
 #include "include/wrapper/cef_helpers.h"
 #include <string>
 #include <atomic>
 #include <mutex>
+#include <cstdint>
 
 // Variáveis globais para URL, título e favicon
 extern std::string g_current_url;
@@ -56,7 +59,7 @@ public:
             return;
 
         CefRefPtr<CefImage> image = CefImage::CreateImage();
-        if (!image->AddPNG(png_data_.data(), png_data_.size(), 1.0f))
+        if (!image->AddPNG(1.0f, png_data_.data(), png_data_.size()))
         {
             DebugLog("[TinyCEF] FaviconDecodeTask - Falha ao decodificar PNG");
             return;
@@ -64,18 +67,36 @@ public:
 
         int width = 0;
         int height = 0;
-        std::vector<unsigned char> rgba;
-        if (!image->GetAsBitmap(1.0f, CEF_COLOR_TYPE_RGBA_8888, CEF_ALPHA_TYPE_UNPREMULTIPLIED, width, height, rgba))
+        CefRefPtr<CefBinaryValue> bitmap_data = image->GetAsBitmap(1.0f, CEF_COLOR_TYPE_RGBA_8888, CEF_ALPHA_TYPE_PREMULTIPLIED, width, height);
+        if (!bitmap_data)
         {
             DebugLog("[TinyCEF] FaviconDecodeTask - Falha ao converter para RGBA");
             return;
         }
 
         const size_t expected_size = static_cast<size_t>(width) * height * 4;
-        if (rgba.size() != expected_size)
+        const size_t data_size = bitmap_data->GetSize();
+        if (data_size != expected_size)
         {
             DebugLog("[TinyCEF] FaviconDecodeTask - Tamanho RGBA inesperado");
             return;
+        }
+
+        std::vector<unsigned char> rgba(expected_size);
+        bitmap_data->GetData(rgba.data(), expected_size, 0);
+
+        for (size_t i = 0; i + 3 < expected_size; i += 4)
+        {
+            const uint8_t a = rgba[i + 3];
+            if (a == 0)
+            {
+                rgba[i] = rgba[i + 1] = rgba[i + 2] = 0;
+                continue;
+            }
+
+            rgba[i] = static_cast<uint8_t>((static_cast<uint32_t>(rgba[i]) * 255 + a / 2) / a);
+            rgba[i + 1] = static_cast<uint8_t>((static_cast<uint32_t>(rgba[i + 1]) * 255 + a / 2) / a);
+            rgba[i + 2] = static_cast<uint8_t>((static_cast<uint32_t>(rgba[i + 2]) * 255 + a / 2) / a);
         }
 
         std::lock_guard<std::mutex> lock(g_state_mutex);
