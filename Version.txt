@@ -2,6 +2,11 @@ TinyCEF V1.14.0 Beta [CEF 143.0.13]
 *C++ code 100% made by Claude Sonnet 4.5*
 
 [ - Changelog - ]
+TinyCEF V1.14.2 [CEF 143.0.13] - 26/12/2025 00:31
+- Same as previous, but with a MASSIVE code rebuilt!
+  TinyCEF for the first time can render 4K videos without 
+  a single stutter!
+
 TinyCEF V1.14.1 [CEF 143.0.13] - 25/12/2025 23:34
 - LoopWork became internal
 
