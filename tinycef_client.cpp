@@ -4,17 +4,23 @@
 #include "include/cef_urlrequest.h"
 #include "include/wrapper/cef_helpers.h"
 #include <string>
+#include <atomic>
+#include <mutex>
 
 // Variáveis globais para URL, título e favicon
 extern std::string g_current_url;
 extern std::string g_current_title;
 extern bool g_url_changed;
 extern bool g_title_changed;
-
-static std::vector<uint8_t> g_favicon_data;
-static int g_favicon_width = 0;
-static int g_favicon_height = 0;
-static bool g_favicon_changed = false;
+extern std::mutex g_state_mutex;
+extern std::vector<uint8_t> g_favicon_data;
+extern int g_favicon_width;
+extern int g_favicon_height;
+extern bool g_favicon_changed;
+extern std::atomic<bool> g_can_go_back;
+extern std::atomic<bool> g_can_go_forward;
+extern CefRefPtr<CefBrowser> g_browser;
+extern std::atomic<bool> g_browser_created;
 
 static void DebugLog(const char* message)
 {
@@ -115,6 +121,7 @@ private:
         DebugLogFormat("[TinyCEF] Favicon PNG detectado - %dx%d", width, height);
 
         // CORREÇÃO: Limpar favicon antigo antes de armazenar novo
+        std::lock_guard<std::mutex> lock(g_state_mutex);
         g_favicon_data.clear();
         g_favicon_data.shrink_to_fit();
 
@@ -160,6 +167,14 @@ void TinyCEFClient::OnAfterCreated(CefRefPtr<CefBrowser> browser)
         m_browser = browser;
         DebugLog("[TinyCEF] TinyCEFClient::OnAfterCreated - Browser armazenado");
     }
+
+    g_browser = browser;
+    g_browser_created = (browser != nullptr);
+    if (browser)
+    {
+        g_can_go_back = browser->CanGoBack();
+        g_can_go_forward = browser->CanGoForward();
+    }
 }
 
 bool TinyCEFClient::DoClose(CefRefPtr<CefBrowser> browser)
@@ -177,7 +192,20 @@ void TinyCEFClient::OnBeforeClose(CefRefPtr<CefBrowser> browser)
     m_favicon_data.shrink_to_fit();
     m_favicon_url.clear();
 
+    {
+        std::lock_guard<std::mutex> lock(g_state_mutex);
+        g_favicon_data.clear();
+        g_favicon_data.shrink_to_fit();
+        g_favicon_width = 0;
+        g_favicon_height = 0;
+        g_favicon_changed = false;
+    }
+
     m_browser = nullptr;
+    g_browser = nullptr;
+    g_browser_created = false;
+    g_can_go_back = false;
+    g_can_go_forward = false;
 }
 
 bool TinyCEFClient::OnBeforePopup(
@@ -342,12 +370,20 @@ void TinyCEFClient::OnLoadError(CefRefPtr<CefBrowser> browser,
     }
 }
 
+void TinyCEFClient::OnLoadingStateChange(CefRefPtr<CefBrowser> browser, bool isLoading, bool canGoBack, bool canGoForward)
+{
+    (void)isLoading;
+    g_can_go_back = canGoBack;
+    g_can_go_forward = canGoForward;
+}
+
 void TinyCEFClient::OnAddressChange(CefRefPtr<CefBrowser> browser,
     CefRefPtr<CefFrame> frame,
     const CefString& url)
 {
     if (frame->IsMain())
     {
+        std::lock_guard<std::mutex> lock(g_state_mutex);
         g_current_url = url.ToString();
         g_url_changed = true;
         DebugLogFormat("[TinyCEF] TinyCEFClient::OnAddressChange - URL: %s", g_current_url.c_str());
@@ -357,6 +393,7 @@ void TinyCEFClient::OnAddressChange(CefRefPtr<CefBrowser> browser,
 void TinyCEFClient::OnTitleChange(CefRefPtr<CefBrowser> browser,
     const CefString& title)
 {
+    std::lock_guard<std::mutex> lock(g_state_mutex);
     g_current_title = title.ToString();
     g_title_changed = true;
     DebugLogFormat("[TinyCEF] TinyCEFClient::OnTitleChange - Título: %s", g_current_title.c_str());
