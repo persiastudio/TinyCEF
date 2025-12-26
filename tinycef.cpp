@@ -10,8 +10,9 @@
 #include <string>
 #include <sstream>
 #include <vector>
-#include <thread>
 #include <atomic>
+#include <functional>
+#include <mutex>
 
 #include "tinycef.h"
 #include "tinycef_app.h"
@@ -20,6 +21,7 @@
 #include "include/cef_app.h"
 #include "include/cef_browser.h"
 #include "include/cef_command_line.h"
+#include "include/cef_task.h"
 
 static void DebugLog(const char* message)
 {
@@ -38,48 +40,60 @@ static void DebugLogFormat(const char* format, ...)
 }
 
 // Variáveis globais
+std::mutex g_state_mutex;
 std::string g_current_url;
 std::string g_current_title;
 bool g_url_changed;
 bool g_title_changed;
 
-static std::vector<uint8_t> g_favicon_data;
-static int g_favicon_width = 0;
-static int g_favicon_height = 0;
-static bool g_favicon_changed = false;
+std::vector<uint8_t> g_favicon_data;
+int g_favicon_width = 0;
+int g_favicon_height = 0;
+bool g_favicon_changed = false;
 
-static CefRefPtr<TinyCEFClient> g_client;
-static CefRefPtr<CefBrowser> g_browser;
-static bool g_cef_initialized = false;
-static bool g_browser_created = false;
+CefRefPtr<TinyCEFClient> g_client;
+CefRefPtr<CefBrowser> g_browser;
+std::atomic<bool> g_cef_initialized(false);
+std::atomic<bool> g_browser_created(false);
+std::atomic<bool> g_can_go_back(false);
+std::atomic<bool> g_can_go_forward(false);
 static int g_width = 0;
 static int g_height = 0;
 static void* g_target_buffer = nullptr;
-static bool g_lmb_down = false;
+std::atomic<bool> g_lmb_down(false);
 static std::string g_dll_dir;
 static std::string g_locale = "pt-BR";
 
-// ========== NOVO: Message Loop Interno ==========
-static std::atomic<bool> g_message_loop_running(false);
-static std::thread g_message_loop_thread;
-
-void InternalMessageLoop()
+namespace
 {
-    DebugLog("[TinyCEF] InternalMessageLoop - Thread iniciada");
-
-    while (g_message_loop_running)
+    class UiTask : public CefTask
     {
-        if (g_cef_initialized)
+    public:
+        explicit UiTask(std::function<void()> task)
+            : task_(std::move(task))
         {
-            CefDoMessageLoopWork();
         }
 
-        // Sleep para não consumir 100% CPU
-        // 16ms = ~60 FPS de processamento interno
-        std::this_thread::sleep_for(std::chrono::milliseconds(8));
+        void Execute() override
+        {
+            task_();
+        }
+
+    private:
+        std::function<void()> task_;
+        IMPLEMENT_REFCOUNTING(UiTask);
+    };
+
+    bool PostToUI(std::function<void()> task)
+    {
+        return CefPostTask(TID_UI, new UiTask(std::move(task)));
     }
 
-    DebugLog("[TinyCEF] InternalMessageLoop - Thread finalizada");
+    void ResetNavigationState()
+    {
+        g_can_go_back = false;
+        g_can_go_forward = false;
+    }
 }
 
 extern "C"
@@ -164,7 +178,8 @@ extern "C"
         CefSettings settings;
         settings.no_sandbox = true;
         settings.windowless_rendering_enabled = true;
-        settings.multi_threaded_message_loop = false;
+        settings.multi_threaded_message_loop = true;
+        settings.external_message_pump = false;
         settings.log_severity = LOGSEVERITY_DISABLE;
 
         CefString(&settings.browser_subprocess_path).FromString(subprocPath);
@@ -187,11 +202,6 @@ extern "C"
 
         g_cef_initialized = true;
         DebugLog("[TinyCEF] tinycef_init - CEF runtime inicializado!");
-
-        // ========== NOVO: Iniciar message loop interno ==========
-        DebugLog("[TinyCEF] tinycef_init - Iniciando message loop interno...");
-        g_message_loop_running = true;
-        g_message_loop_thread = std::thread(InternalMessageLoop);
 
         return tinycef_create_browser(width, height);
     }
@@ -218,33 +228,40 @@ extern "C"
         DebugLogFormat("[TinyCEF] tinycef_create_browser - Dimensões: %dx%d", g_width, g_height);
 
         DebugLog("[TinyCEF] tinycef_create_browser - Criando TinyCEFClient...");
-        g_client = new TinyCEFClient(g_width, g_height);
-
-        CefWindowInfo window_info;
-        window_info.SetAsWindowless(nullptr);
-
-        CefBrowserSettings browser_settings;
-        browser_settings.windowless_frame_rate = 120; // Padrão 120fps
-
-        DebugLog("[TinyCEF] tinycef_create_browser - Criando browser...");
-        g_browser = CefBrowserHost::CreateBrowserSync(
-            window_info,
-            g_client,
-            "about:blank",
-            browser_settings,
-            nullptr,
-            nullptr
-        );
-
-        if (!g_browser)
+        bool posted = PostToUI([width = g_width, height = g_height]()
         {
-            DebugLog("[TinyCEF] tinycef_create_browser - ERRO: Falha ao criar browser!");
-            return 0.0;
-        }
+            if (g_browser)
+            {
+                CefRefPtr<CefBrowserHost> host = g_browser->GetHost();
+                if (host)
+                {
+                    host->CloseBrowser(true);
+                }
+                g_browser = nullptr;
+                g_browser_created = false;
+                ResetNavigationState();
+            }
 
-        g_browser_created = true;
-        DebugLog("[TinyCEF] tinycef_create_browser - Browser criado com sucesso!");
-        return 1.0;
+            g_client = new TinyCEFClient(width, height);
+
+            CefWindowInfo window_info;
+            window_info.SetAsWindowless(nullptr);
+
+            CefBrowserSettings browser_settings;
+            browser_settings.windowless_frame_rate = 120; // Padrão 120fps
+
+            DebugLog("[TinyCEF] tinycef_create_browser - Criando browser...");
+            CefBrowserHost::CreateBrowser(
+                window_info,
+                g_client,
+                "about:blank",
+                browser_settings,
+                nullptr,
+                nullptr
+            );
+        });
+
+        return posted ? 1.0 : 0.0;
     }
 
     TINYCEF_API double tinycef_close_browser()
@@ -257,19 +274,28 @@ extern "C"
             return 1.0;
         }
 
-        if (g_browser)
-        {
-            CefRefPtr<CefBrowserHost> host = g_browser->GetHost();
-            if (host)
-            {
-                host->CloseBrowser(true);
-            }
-            g_browser = nullptr;
-        }
-
-        g_client = nullptr;
-        g_target_buffer = nullptr;
         g_browser_created = false;
+        ResetNavigationState();
+
+        PostToUI([]()
+        {
+            if (g_browser)
+            {
+                CefRefPtr<CefBrowserHost> host = g_browser->GetHost();
+                if (host)
+                {
+                    host->CloseBrowser(true);
+                }
+            }
+
+            g_browser = nullptr;
+            g_client = nullptr;
+            g_browser_created = false;
+            ResetNavigationState();
+            TinyCEFBridge_Cleanup();
+        });
+
+        g_target_buffer = nullptr;
 
         DebugLog("[TinyCEF] tinycef_close_browser - Browser fechado (CEF runtime mantido)");
         return 1.0;
@@ -279,7 +305,7 @@ extern "C"
 
     TINYCEF_API double tinycef_set_framerate(double fps)
     {
-        if (!g_browser_created || !g_browser)
+        if (!g_browser_created)
         {
             DebugLog("[TinyCEF] tinycef_set_framerate - ERRO: Browser não criado");
             return 0.0;
@@ -291,22 +317,27 @@ extern "C"
         if (target_fps < 30) target_fps = 30;
         if (target_fps > 240) target_fps = 240;
 
-        CefRefPtr<CefBrowserHost> host = g_browser->GetHost();
-        if (host)
+        bool posted = PostToUI([target_fps]()
         {
-            host->SetWindowlessFrameRate(target_fps);
-            DebugLogFormat("[TinyCEF] tinycef_set_framerate - FPS definido: %d", target_fps);
-            return 1.0;
-        }
+            if (!g_browser)
+                return;
 
-        return 0.0;
+            CefRefPtr<CefBrowserHost> host = g_browser->GetHost();
+            if (host)
+            {
+                host->SetWindowlessFrameRate(target_fps);
+                DebugLogFormat("[TinyCEF] tinycef_set_framerate - FPS definido: %d", target_fps);
+            }
+        });
+
+        return posted ? 1.0 : 0.0;
     }
 
     TINYCEF_API double tinycef_load_url(const char* url)
     {
         DebugLogFormat("[TinyCEF] tinycef_load_url - URL: %s", url ? url : "(null)");
 
-        if (!g_browser_created || !g_browser)
+        if (!g_browser_created)
         {
             DebugLog("[TinyCEF] tinycef_load_url - ERRO: Browser não criado");
             return 0.0;
@@ -318,73 +349,119 @@ extern "C"
             return 0.0;
         }
 
-        CefRefPtr<CefFrame> frame = g_browser->GetMainFrame();
-        if (!frame)
+        std::string target = url;
+        bool posted = PostToUI([target = std::move(target)]()
         {
-            DebugLog("[TinyCEF] tinycef_load_url - ERRO: Frame principal não disponível");
-            return 0.0;
-        }
+            if (!g_browser)
+                return;
 
-        frame->LoadURL(url);
-        DebugLog("[TinyCEF] tinycef_load_url - URL carregada com sucesso");
-        return 1.0;
+            CefRefPtr<CefFrame> frame = g_browser->GetMainFrame();
+            if (!frame)
+            {
+                DebugLog("[TinyCEF] tinycef_load_url - ERRO: Frame principal não disponível");
+                return;
+            }
+
+            frame->LoadURL(target);
+            DebugLog("[TinyCEF] tinycef_load_url - URL carregada com sucesso");
+        });
+
+        return posted ? 1.0 : 0.0;
     }
 
     // Navegação
     TINYCEF_API double tinycef_go_back()
     {
-        if (!g_browser_created || !g_browser)
+        if (!g_browser_created)
             return 0.0;
 
-        if (g_browser->CanGoBack())
+        return PostToUI([]()
         {
-            g_browser->GoBack();
-            return 1.0;
-        }
-        return 0.0;
+            if (!g_browser)
+                return;
+
+            if (g_browser->CanGoBack())
+            {
+                g_browser->GoBack();
+            }
+        }) ? 1.0 : 0.0;
     }
 
     TINYCEF_API double tinycef_go_forward()
     {
-        if (!g_browser_created || !g_browser)
+        if (!g_browser_created)
             return 0.0;
 
-        if (g_browser->CanGoForward())
+        return PostToUI([]()
         {
-            g_browser->GoForward();
-            return 1.0;
-        }
-        return 0.0;
+            if (!g_browser)
+                return;
+
+            if (g_browser->CanGoForward())
+            {
+                g_browser->GoForward();
+            }
+        }) ? 1.0 : 0.0;
     }
 
     TINYCEF_API double tinycef_can_go_back()
     {
-        if (!g_browser_created || !g_browser)
+        if (!g_browser_created)
             return 0.0;
-        return g_browser->CanGoBack() ? 1.0 : 0.0;
+
+        PostToUI([]()
+        {
+            if (!g_browser)
+            {
+                g_can_go_back = false;
+                return;
+            }
+
+            g_can_go_back = g_browser->CanGoBack();
+        });
+
+        return g_can_go_back.load() ? 1.0 : 0.0;
     }
 
     TINYCEF_API double tinycef_can_go_forward()
     {
-        if (!g_browser_created || !g_browser)
+        if (!g_browser_created)
             return 0.0;
-        return g_browser->CanGoForward() ? 1.0 : 0.0;
+
+        PostToUI([]()
+        {
+            if (!g_browser)
+            {
+                g_can_go_forward = false;
+                return;
+            }
+
+            g_can_go_forward = g_browser->CanGoForward();
+        });
+
+        return g_can_go_forward.load() ? 1.0 : 0.0;
     }
 
     TINYCEF_API double tinycef_reload()
     {
-        if (!g_browser_created || !g_browser)
+        if (!g_browser_created)
             return 0.0;
-        g_browser->Reload();
-        return 1.0;
+        return PostToUI([]()
+        {
+            if (g_browser)
+                g_browser->Reload();
+        }) ? 1.0 : 0.0;
     }
 
     TINYCEF_API double tinycef_stop_load()
     {
-        if (!g_browser_created || !g_browser)
+        if (!g_browser_created)
             return 0.0;
-        g_browser->StopLoad();
-        return 1.0;
+        return PostToUI([]()
+        {
+            if (g_browser)
+                g_browser->StopLoad();
+        }) ? 1.0 : 0.0;
     }
 
     TINYCEF_API double tinycef_set_target_buffer(void* dst)
@@ -416,7 +493,7 @@ extern "C"
 
     TINYCEF_API double tinycef_do_message_loop_work()
     {
-        // OBSOLETO: Agora é feito internamente pela thread
+        // OBSOLETO: O loop de mensagens é gerenciado internamente pelo CEF
         // Manter para compatibilidade, mas não faz nada
         return 1.0;
     }
@@ -429,18 +506,6 @@ extern "C"
         {
             DebugLog("[TinyCEF] tinycef_shutdown - CEF não estava inicializado");
             return 1.0;
-        }
-
-        // Parar message loop interno
-        if (g_message_loop_running)
-        {
-            DebugLog("[TinyCEF] tinycef_shutdown - Parando message loop interno...");
-            g_message_loop_running = false;
-
-            if (g_message_loop_thread.joinable())
-            {
-                g_message_loop_thread.join();
-            }
         }
 
         if (g_browser_created)
@@ -459,98 +524,125 @@ extern "C"
     // Mouse events
     TINYCEF_API double tinycef_mouse_move(double x, double y)
     {
-        if (!g_browser_created || !g_browser)
+        if (!g_browser_created)
             return 0.0;
 
-        CefRefPtr<CefBrowserHost> host = g_browser->GetHost();
-        if (!host)
-            return 0.0;
+        const int ix = static_cast<int>(x);
+        const int iy = static_cast<int>(y);
+        const int modifiers = g_lmb_down ? EVENTFLAG_LEFT_MOUSE_BUTTON : 0;
 
-        CefMouseEvent mouse_event;
-        mouse_event.x = static_cast<int>(x);
-        mouse_event.y = static_cast<int>(y);
-        mouse_event.modifiers = g_lmb_down ? EVENTFLAG_LEFT_MOUSE_BUTTON : 0;
+        return PostToUI([ix, iy, modifiers]()
+        {
+            if (!g_browser)
+                return;
 
-        host->SendMouseMoveEvent(mouse_event, false);
-        return 1.0;
+            CefRefPtr<CefBrowserHost> host = g_browser->GetHost();
+            if (!host)
+                return;
+
+            CefMouseEvent mouse_event;
+            mouse_event.x = ix;
+            mouse_event.y = iy;
+            mouse_event.modifiers = modifiers;
+
+            host->SendMouseMoveEvent(mouse_event, false);
+        }) ? 1.0 : 0.0;
     }
 
     TINYCEF_API double tinycef_mouse_down(double x, double y, double button)
     {
-        if (!g_browser_created || !g_browser)
+        if (!g_browser_created)
             return 0.0;
 
-        CefRefPtr<CefBrowserHost> host = g_browser->GetHost();
-        if (!host)
-            return 0.0;
+        const int ix = static_cast<int>(x);
+        const int iy = static_cast<int>(y);
+        const int btn = static_cast<int>(button);
+        g_lmb_down = (btn == 1);
 
-        g_lmb_down = (button == 1);
+        return PostToUI([ix, iy, btn]()
+        {
+            if (!g_browser)
+                return;
 
-        CefMouseEvent mouse_event;
-        mouse_event.x = static_cast<int>(x);
-        mouse_event.y = static_cast<int>(y);
-        mouse_event.modifiers = EVENTFLAG_LEFT_MOUSE_BUTTON;
+            CefRefPtr<CefBrowserHost> host = g_browser->GetHost();
+            if (!host)
+                return;
 
-        CefBrowserHost::MouseButtonType btn_type = MBT_LEFT;
-        if (button == 2) btn_type = MBT_RIGHT;
-        if (button == 3) btn_type = MBT_MIDDLE;
+            CefMouseEvent mouse_event;
+            mouse_event.x = ix;
+            mouse_event.y = iy;
+            mouse_event.modifiers = EVENTFLAG_LEFT_MOUSE_BUTTON;
 
-        host->SendMouseClickEvent(mouse_event, btn_type, false, 1);
-        return 1.0;
+            CefBrowserHost::MouseButtonType btn_type = MBT_LEFT;
+            if (btn == 2) btn_type = MBT_RIGHT;
+            if (btn == 3) btn_type = MBT_MIDDLE;
+
+            host->SendMouseClickEvent(mouse_event, btn_type, false, 1);
+        }) ? 1.0 : 0.0;
     }
 
     TINYCEF_API double tinycef_mouse_up(double x, double y, double button)
     {
-        if (!g_browser_created || !g_browser)
+        if (!g_browser_created)
             return 0.0;
 
-        CefRefPtr<CefBrowserHost> host = g_browser->GetHost();
-        if (!host)
-            return 0.0;
-
+        const int ix = static_cast<int>(x);
+        const int iy = static_cast<int>(y);
+        const int btn = static_cast<int>(button);
         g_lmb_down = false;
 
-        CefMouseEvent mouse_event;
-        mouse_event.x = static_cast<int>(x);
-        mouse_event.y = static_cast<int>(y);
-        mouse_event.modifiers = 0;
+        return PostToUI([ix, iy, btn]()
+        {
+            if (!g_browser)
+                return;
 
-        CefBrowserHost::MouseButtonType btn_type = MBT_LEFT;
-        if (button == 2) btn_type = MBT_RIGHT;
-        if (button == 3) btn_type = MBT_MIDDLE;
+            CefRefPtr<CefBrowserHost> host = g_browser->GetHost();
+            if (!host)
+                return;
 
-        host->SendMouseClickEvent(mouse_event, btn_type, true, 1);
-        return 1.0;
+            CefMouseEvent mouse_event;
+            mouse_event.x = ix;
+            mouse_event.y = iy;
+            mouse_event.modifiers = 0;
+
+            CefBrowserHost::MouseButtonType btn_type = MBT_LEFT;
+            if (btn == 2) btn_type = MBT_RIGHT;
+            if (btn == 3) btn_type = MBT_MIDDLE;
+
+            host->SendMouseClickEvent(mouse_event, btn_type, true, 1);
+        }) ? 1.0 : 0.0;
     }
 
     TINYCEF_API double tinycef_mouse_wheel(double x, double y, double delta)
     {
-        if (!g_browser_created || !g_browser)
+        if (!g_browser_created)
             return 0.0;
 
-        CefRefPtr<CefBrowserHost> host = g_browser->GetHost();
-        if (!host)
-            return 0.0;
+        const int ix = static_cast<int>(x);
+        const int iy = static_cast<int>(y);
+        const int wheel_delta = static_cast<int>(delta);
 
-        CefMouseEvent mouse_event;
-        mouse_event.x = static_cast<int>(x);
-        mouse_event.y = static_cast<int>(y);
-        mouse_event.modifiers = 0;
+        return PostToUI([ix, iy, wheel_delta]()
+        {
+            if (!g_browser)
+                return;
 
-        host->SendMouseWheelEvent(mouse_event, 0, static_cast<int>(delta));
-        return 1.0;
+            CefRefPtr<CefBrowserHost> host = g_browser->GetHost();
+            if (!host)
+                return;
+
+            CefMouseEvent mouse_event;
+            mouse_event.x = ix;
+            mouse_event.y = iy;
+            mouse_event.modifiers = 0;
+
+            host->SendMouseWheelEvent(mouse_event, 0, wheel_delta);
+        }) ? 1.0 : 0.0;
     }
 
     // Keyboard events
     TINYCEF_API double tinycef_key_down(double key)
     {
-        if (!g_browser_created || !g_browser)
-            return 0.0;
-
-        CefRefPtr<CefBrowserHost> host = g_browser->GetHost();
-        if (!host)
-            return 0.0;
-
         int keyCode = static_cast<int>(key);
 
         CefKeyEvent key_event;
@@ -566,19 +658,22 @@ extern "C"
         if (GetAsyncKeyState(VK_MENU) & 0x8000)
             key_event.modifiers |= EVENTFLAG_ALT_DOWN;
 
-        host->SendKeyEvent(key_event);
-        return 1.0;
+        if (!g_browser_created)
+            return 0.0;
+
+        return PostToUI([key_event]()
+        {
+            if (!g_browser)
+                return;
+
+            CefRefPtr<CefBrowserHost> host = g_browser->GetHost();
+            if (host)
+                host->SendKeyEvent(key_event);
+        }) ? 1.0 : 0.0;
     }
 
     TINYCEF_API double tinycef_key_up(double key)
     {
-        if (!g_browser_created || !g_browser)
-            return 0.0;
-
-        CefRefPtr<CefBrowserHost> host = g_browser->GetHost();
-        if (!host)
-            return 0.0;
-
         int keyCode = static_cast<int>(key);
 
         CefKeyEvent key_event;
@@ -594,19 +689,22 @@ extern "C"
         if (GetAsyncKeyState(VK_MENU) & 0x8000)
             key_event.modifiers |= EVENTFLAG_ALT_DOWN;
 
-        host->SendKeyEvent(key_event);
-        return 1.0;
+        if (!g_browser_created)
+            return 0.0;
+
+        return PostToUI([key_event]()
+        {
+            if (!g_browser)
+                return;
+
+            CefRefPtr<CefBrowserHost> host = g_browser->GetHost();
+            if (host)
+                host->SendKeyEvent(key_event);
+        }) ? 1.0 : 0.0;
     }
 
     TINYCEF_API double tinycef_char(double code)
     {
-        if (!g_browser_created || !g_browser)
-            return 0.0;
-
-        CefRefPtr<CefBrowserHost> host = g_browser->GetHost();
-        if (!host)
-            return 0.0;
-
         int charCode = static_cast<int>(code);
 
         CefKeyEvent key_event;
@@ -624,60 +722,81 @@ extern "C"
         if (GetAsyncKeyState(VK_MENU) & 0x8000)
             key_event.modifiers |= EVENTFLAG_ALT_DOWN;
 
-        host->SendKeyEvent(key_event);
-        return 1.0;
+        if (!g_browser_created)
+            return 0.0;
+
+        return PostToUI([key_event]()
+        {
+            if (!g_browser)
+                return;
+
+            CefRefPtr<CefBrowserHost> host = g_browser->GetHost();
+            if (host)
+                host->SendKeyEvent(key_event);
+        }) ? 1.0 : 0.0;
     }
 
     // URL e Título
     TINYCEF_API const char* tinycef_get_url()
     {
-        return g_current_url.c_str();
+        static thread_local std::string url_copy;
+        std::lock_guard<std::mutex> lock(g_state_mutex);
+        url_copy = g_current_url;
+        return url_copy.c_str();
     }
 
     TINYCEF_API const char* tinycef_get_title()
     {
-        return g_current_title.c_str();
+        static thread_local std::string title_copy;
+        std::lock_guard<std::mutex> lock(g_state_mutex);
+        title_copy = g_current_title;
+        return title_copy.c_str();
     }
 
     TINYCEF_API double tinycef_url_changed()
     {
-        if (g_url_changed)
-        {
-            g_url_changed = false;
-            return 1.0;
-        }
-        return 0.0;
+        std::lock_guard<std::mutex> lock(g_state_mutex);
+        if (!g_url_changed)
+            return 0.0;
+
+        g_url_changed = false;
+        return 1.0;
     }
 
     TINYCEF_API double tinycef_title_changed()
     {
-        if (g_title_changed)
-        {
-            g_title_changed = false;
-            return 1.0;
-        }
-        return 0.0;
+        std::lock_guard<std::mutex> lock(g_state_mutex);
+        if (!g_title_changed)
+            return 0.0;
+
+        g_title_changed = false;
+        return 1.0;
     }
 
     // Favicon
     TINYCEF_API double tinycef_favicon_changed()
     {
-        if (g_favicon_changed)
-        {
-            g_favicon_changed = false;
-            return 1.0;
-        }
-        return 0.0;
+        std::lock_guard<std::mutex> lock(g_state_mutex);
+        if (!g_favicon_changed)
+            return 0.0;
+
+        g_favicon_changed = false;
+        return 1.0;
     }
 
     TINYCEF_API double tinycef_get_favicon_size()
     {
+        std::lock_guard<std::mutex> lock(g_state_mutex);
         return static_cast<double>(g_favicon_data.size());
     }
 
     TINYCEF_API double tinycef_copy_favicon(void* dst, double maxSize)
     {
-        if (!dst || g_favicon_data.empty())
+        if (!dst)
+            return 0.0;
+
+        std::lock_guard<std::mutex> lock(g_state_mutex);
+        if (g_favicon_data.empty())
             return 0.0;
 
         size_t size = g_favicon_data.size();
