@@ -10,6 +10,8 @@
 #include <string>
 #include <sstream>
 #include <vector>
+#include <thread>
+#include <atomic>
 
 #include "tinycef.h"
 #include "tinycef_app.h"
@@ -55,7 +57,30 @@ static int g_height = 0;
 static void* g_target_buffer = nullptr;
 static bool g_lmb_down = false;
 static std::string g_dll_dir;
-static std::string g_locale = "pt-BR"; // Locale padrão
+static std::string g_locale = "pt-BR";
+
+// ========== NOVO: Message Loop Interno ==========
+static std::atomic<bool> g_message_loop_running(false);
+static std::thread g_message_loop_thread;
+
+void InternalMessageLoop()
+{
+    DebugLog("[TinyCEF] InternalMessageLoop - Thread iniciada");
+
+    while (g_message_loop_running)
+    {
+        if (g_cef_initialized)
+        {
+            CefDoMessageLoopWork();
+        }
+
+        // Sleep para não consumir 100% CPU
+        // 16ms = ~60 FPS de processamento interno
+        std::this_thread::sleep_for(std::chrono::milliseconds(8));
+    }
+
+    DebugLog("[TinyCEF] InternalMessageLoop - Thread finalizada");
+}
 
 extern "C"
 {
@@ -147,7 +172,6 @@ extern "C"
         std::string cachePath = g_dll_dir + "\\cef_cache";
         CefString(&settings.cache_path).FromString(cachePath);
 
-        // Definir locale
         CefString(&settings.locale).FromString(g_locale);
         DebugLogFormat("[TinyCEF] tinycef_init - Usando locale: %s", g_locale.c_str());
 
@@ -163,6 +187,11 @@ extern "C"
 
         g_cef_initialized = true;
         DebugLog("[TinyCEF] tinycef_init - CEF runtime inicializado!");
+
+        // ========== NOVO: Iniciar message loop interno ==========
+        DebugLog("[TinyCEF] tinycef_init - Iniciando message loop interno...");
+        g_message_loop_running = true;
+        g_message_loop_thread = std::thread(InternalMessageLoop);
 
         return tinycef_create_browser(width, height);
     }
@@ -195,7 +224,7 @@ extern "C"
         window_info.SetAsWindowless(nullptr);
 
         CefBrowserSettings browser_settings;
-        browser_settings.windowless_frame_rate = 60;
+        browser_settings.windowless_frame_rate = 120; // Padrão 120fps
 
         DebugLog("[TinyCEF] tinycef_create_browser - Criando browser...");
         g_browser = CefBrowserHost::CreateBrowserSync(
@@ -246,6 +275,33 @@ extern "C"
         return 1.0;
     }
 
+    // ========== NOVO: Controle de FPS ==========
+
+    TINYCEF_API double tinycef_set_framerate(double fps)
+    {
+        if (!g_browser_created || !g_browser)
+        {
+            DebugLog("[TinyCEF] tinycef_set_framerate - ERRO: Browser não criado");
+            return 0.0;
+        }
+
+        int target_fps = static_cast<int>(fps);
+
+        // Limitar entre 30 e 240 fps para segurança
+        if (target_fps < 30) target_fps = 30;
+        if (target_fps > 240) target_fps = 240;
+
+        CefRefPtr<CefBrowserHost> host = g_browser->GetHost();
+        if (host)
+        {
+            host->SetWindowlessFrameRate(target_fps);
+            DebugLogFormat("[TinyCEF] tinycef_set_framerate - FPS definido: %d", target_fps);
+            return 1.0;
+        }
+
+        return 0.0;
+    }
+
     TINYCEF_API double tinycef_load_url(const char* url)
     {
         DebugLogFormat("[TinyCEF] tinycef_load_url - URL: %s", url ? url : "(null)");
@@ -274,41 +330,80 @@ extern "C"
         return 1.0;
     }
 
+    // Navegação
+    TINYCEF_API double tinycef_go_back()
+    {
+        if (!g_browser_created || !g_browser)
+            return 0.0;
+
+        if (g_browser->CanGoBack())
+        {
+            g_browser->GoBack();
+            return 1.0;
+        }
+        return 0.0;
+    }
+
+    TINYCEF_API double tinycef_go_forward()
+    {
+        if (!g_browser_created || !g_browser)
+            return 0.0;
+
+        if (g_browser->CanGoForward())
+        {
+            g_browser->GoForward();
+            return 1.0;
+        }
+        return 0.0;
+    }
+
+    TINYCEF_API double tinycef_can_go_back()
+    {
+        if (!g_browser_created || !g_browser)
+            return 0.0;
+        return g_browser->CanGoBack() ? 1.0 : 0.0;
+    }
+
+    TINYCEF_API double tinycef_can_go_forward()
+    {
+        if (!g_browser_created || !g_browser)
+            return 0.0;
+        return g_browser->CanGoForward() ? 1.0 : 0.0;
+    }
+
+    TINYCEF_API double tinycef_reload()
+    {
+        if (!g_browser_created || !g_browser)
+            return 0.0;
+        g_browser->Reload();
+        return 1.0;
+    }
+
+    TINYCEF_API double tinycef_stop_load()
+    {
+        if (!g_browser_created || !g_browser)
+            return 0.0;
+        g_browser->StopLoad();
+        return 1.0;
+    }
+
     TINYCEF_API double tinycef_set_target_buffer(void* dst)
     {
-        DebugLogFormat("[TinyCEF] tinycef_set_target_buffer - Buffer: %p", dst);
-
         if (!dst)
         {
-            DebugLog("[TinyCEF] tinycef_set_target_buffer - AVISO: Buffer nulo!");
             g_target_buffer = nullptr;
             return 0.0;
         }
-
         g_target_buffer = dst;
         return 1.0;
     }
 
     TINYCEF_API double tinycef_copy_frame(double maxSize)
     {
-        if (!g_browser_created)
-        {
+        if (!g_browser_created || !g_target_buffer)
             return 0.0;
-        }
-
-        if (!g_target_buffer)
-        {
-            DebugLog("[TinyCEF] tinycef_copy_frame - ERRO: Buffer não configurado! Chame tinycef_set_target_buffer primeiro");
-            return 0.0;
-        }
 
         int copied = TinyCEFBridge_CopyFrame(static_cast<uint8_t*>(g_target_buffer), static_cast<size_t>(maxSize));
-
-        if (copied)
-        {
-            DebugLog("[TinyCEF] tinycef_copy_frame - Frame copiado com sucesso");
-        }
-
         return static_cast<double>(copied);
     }
 
@@ -316,17 +411,13 @@ extern "C"
     {
         if (!g_browser_created)
             return 0.0;
-
-        int ready = TinyCEFBridge_FrameReady();
-        return static_cast<double>(ready);
+        return static_cast<double>(TinyCEFBridge_FrameReady());
     }
 
     TINYCEF_API double tinycef_do_message_loop_work()
     {
-        if (!g_cef_initialized)
-            return 0.0;
-
-        CefDoMessageLoopWork();
+        // OBSOLETO: Agora é feito internamente pela thread
+        // Manter para compatibilidade, mas não faz nada
         return 1.0;
     }
 
@@ -340,6 +431,18 @@ extern "C"
             return 1.0;
         }
 
+        // Parar message loop interno
+        if (g_message_loop_running)
+        {
+            DebugLog("[TinyCEF] tinycef_shutdown - Parando message loop interno...");
+            g_message_loop_running = false;
+
+            if (g_message_loop_thread.joinable())
+            {
+                g_message_loop_thread.join();
+            }
+        }
+
         if (g_browser_created)
         {
             tinycef_close_browser();
@@ -349,7 +452,7 @@ extern "C"
         CefShutdown();
 
         g_cef_initialized = false;
-        DebugLog("[TinyCEF] tinycef_shutdown - Shutdown completo (CEF runtime desligado)");
+        DebugLog("[TinyCEF] tinycef_shutdown - Shutdown completo");
         return 1.0;
     }
 
@@ -575,21 +678,15 @@ extern "C"
     TINYCEF_API double tinycef_copy_favicon(void* dst, double maxSize)
     {
         if (!dst || g_favicon_data.empty())
-        {
             return 0.0;
-        }
 
         size_t size = g_favicon_data.size();
         size_t max = static_cast<size_t>(maxSize);
 
         if (size > max)
-        {
-            DebugLog("[TinyCEF] tinycef_copy_favicon - Buffer muito pequeno!");
             return 0.0;
-        }
 
         memcpy(dst, g_favicon_data.data(), size);
-        DebugLogFormat("[TinyCEF] tinycef_copy_favicon - %zu bytes copiados", size);
         return static_cast<double>(size);
     }
 }

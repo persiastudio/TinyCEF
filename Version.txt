@@ -1,7 +1,16 @@
-TinyCEF V1.12.1 Beta [CEF 142.0.14]
+TinyCEF V1.14.0 Beta [CEF 143.0.13]
 *C++ code 100% made by Claude Sonnet 4.5*
 
 [ - Changelog - ]
+TinyCEF V1.14.1 [CEF 143.0.13] - 25/12/2025 23:34
+- LoopWork became internal
+
+TinyCEF V1.14.0 [CEF 143.0.13] - 25/12/2025 21:17
+- Updated CEF version (Chromium 143.0.7499.170)
+- Added go back and go forward functions
+
+TinyCEF V1.13.0 [CEF 142.0.14] - 25/12/2025 09:25
+- 4 severe memory leaks fixed!
 
 TinyCEF V1.12.1 [CEF 142.0.14] - 06/12/2025 23:06
 - Removed "tinycef_reinit_with_locale" function, as it was

@@ -27,6 +27,7 @@ class TinyCEFClient :
 {
 public:
     TinyCEFClient(int width, int height);
+    virtual ~TinyCEFClient(); // CORREÇÃO: Destruidor explícito
 
     // CefClient
     virtual CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override { return this; }

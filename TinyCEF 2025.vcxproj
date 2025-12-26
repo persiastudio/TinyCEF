@@ -137,13 +137,13 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>NDEBUG;_CONSOLE;NOMINMAX;WIN32_LEAN_AND_MEAN;TINYCEF_EXPORTS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-      <AdditionalIncludeDirectories>E:\Área de Trabalho\cef_binary_142.0.14+gceaf578+chromium-142.0.7444.163_windows64\include;E:\Área de Trabalho\cef_binary_142.0.14+gceaf578+chromium-142.0.7444.163_windows64;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>E:\Área de Trabalho\CEF\include;E:\Área de Trabalho\CEF;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp17</LanguageStandard>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
-      <AdditionalLibraryDirectories>E:\Área de Trabalho\cef_binary_142.0.14+gceaf578+chromium-142.0.7444.163_windows64\build\libcef_dll_wrapper\Release;E:\Área de Trabalho\cef_binary_142.0.14+gceaf578+chromium-142.0.7444.163_windows64\Release;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>E:\Área de Trabalho\CEF\Release;E:\Área de Trabalho\CEF\build\libcef_dll_wrapper\Release;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <AdditionalDependencies>libcef.lib;libcef_dll_wrapper.lib;d3d11.lib;dxgi.lib;d3dcompiler.lib;user32.lib;gdi32.lib;ole32.lib;shell32.lib;advapi32.lib;winmm.lib;dbghelp.lib;version.lib;Shlwapi.lib;ws2_32.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>

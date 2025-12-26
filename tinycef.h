@@ -30,7 +30,10 @@ extern "C"
     TINYCEF_API double tinycef_set_target_buffer(void* dst);
     TINYCEF_API double tinycef_copy_frame(double maxSize);
     TINYCEF_API double tinycef_frame_ready();
-    TINYCEF_API double tinycef_do_message_loop_work();
+    TINYCEF_API double tinycef_do_message_loop_work(); // OBSOLETO: agora é interno
+
+    // Performance (NOVO)
+    TINYCEF_API double tinycef_set_framerate(double fps);
 
     // URL e Navegação
     TINYCEF_API double tinycef_load_url(const char* url);
@@ -38,6 +41,14 @@ extern "C"
     TINYCEF_API const char* tinycef_get_title();
     TINYCEF_API double tinycef_url_changed();
     TINYCEF_API double tinycef_title_changed();
+
+    // Navegação
+    TINYCEF_API double tinycef_go_back();
+    TINYCEF_API double tinycef_go_forward();
+    TINYCEF_API double tinycef_can_go_back();
+    TINYCEF_API double tinycef_can_go_forward();
+    TINYCEF_API double tinycef_reload();
+    TINYCEF_API double tinycef_stop_load();
 
     // Favicon
     TINYCEF_API double tinycef_favicon_changed();
