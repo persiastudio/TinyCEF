@@ -65,7 +65,7 @@ public:
         int width = 0;
         int height = 0;
         std::vector<unsigned char> rgba;
-        if (!image->GetAsBitmap(1.0f, CEF_COLOR_TYPE_RGBA_8888, CEF_ALPHA_TYPE_PREMULTIPLIED, width, height, rgba))
+        if (!image->GetAsBitmap(1.0f, CEF_COLOR_TYPE_RGBA_8888, CEF_ALPHA_TYPE_UNPREMULTIPLIED, width, height, rgba))
         {
             DebugLog("[TinyCEF] FaviconDecodeTask - Falha ao converter para RGBA");
             return;
@@ -230,6 +230,7 @@ void TinyCEFClient::OnBeforeClose(CefRefPtr<CefBrowser> browser)
     g_browser_created = false;
     g_can_go_back = false;
     g_can_go_forward = false;
+    m_favicon_downloader = nullptr;
 }
 
 bool TinyCEFClient::OnBeforePopup(
@@ -450,10 +451,6 @@ void TinyCEFClient::DownloadFavicon(const std::string& url)
     request->SetURL(url);
     request->SetMethod("GET");
 
-    // O CefRefPtr vai gerenciar a memória automaticamente
-    CefRefPtr<FaviconDownloader> downloader = new FaviconDownloader();
-    CefURLRequest::Create(request, downloader.get(), nullptr);
-
-    // CORREÇÃO: downloader será liberado automaticamente pelo CefRefPtr
-    // quando a requisição terminar
+    m_favicon_downloader = new FaviconDownloader();
+    CefURLRequest::Create(request, m_favicon_downloader, nullptr);
 }

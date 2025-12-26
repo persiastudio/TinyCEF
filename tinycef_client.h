@@ -11,12 +11,15 @@
 
 #include <Windows.h>
 #include <vector>
+#include <string>
 
 #include "include/cef_client.h"
 #include "include/cef_life_span_handler.h"
 #include "include/cef_render_handler.h"
 #include "include/cef_load_handler.h"
 #include "include/cef_display_handler.h"
+
+class FaviconDownloader;
 
 class TinyCEFClient :
     public CefClient,
@@ -85,6 +88,7 @@ private:
     int m_width;
     int m_height;
     CefRefPtr<CefBrowser> m_browser;
+    CefRefPtr<FaviconDownloader> m_favicon_downloader;
 
     // Favicon
     std::vector<uint8_t> m_favicon_data;
