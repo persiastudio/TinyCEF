@@ -2,10 +2,15 @@
 #include "tinycef_client.h"
 #include "tinycef_bridge.h"
 #include "include/cef_urlrequest.h"
+#include "include/cef_task.h"
+#include "include/cef_image.h"
+#include "include/cef_binary_value.h"
+#include "include/cef_values.h"
 #include "include/wrapper/cef_helpers.h"
 #include <string>
 #include <atomic>
 #include <mutex>
+#include <cstdint>
 
 // Variáveis globais para URL, título e favicon
 extern std::string g_current_url;
@@ -14,6 +19,7 @@ extern bool g_url_changed;
 extern bool g_title_changed;
 extern std::mutex g_state_mutex;
 extern std::vector<uint8_t> g_favicon_data;
+extern std::vector<uint8_t> g_favicon_rgba_data;
 extern int g_favicon_width;
 extern int g_favicon_height;
 extern bool g_favicon_changed;
@@ -38,7 +44,76 @@ static void DebugLogFormat(const char* format, ...)
     DebugLog(buffer);
 }
 
-// CORREÇÃO: Helper class com gerenciamento adequado de memória
+// Helper task to decode PNG -> RGBA on the CEF UI thread
+class FaviconDecodeTask : public CefTask
+{
+public:
+    explicit FaviconDecodeTask(std::vector<uint8_t> png_data)
+        : png_data_(std::move(png_data))
+    {
+    }
+
+    void Execute() override
+    {
+        if (png_data_.empty())
+            return;
+
+        CefRefPtr<CefImage> image = CefImage::CreateImage();
+        if (!image->AddPNG(1.0f, png_data_.data(), png_data_.size()))
+        {
+            DebugLog("[TinyCEF] FaviconDecodeTask - Falha ao decodificar PNG");
+            return;
+        }
+
+        int width = 0;
+        int height = 0;
+        CefRefPtr<CefBinaryValue> bitmap_data = image->GetAsBitmap(1.0f, CEF_COLOR_TYPE_RGBA_8888, CEF_ALPHA_TYPE_PREMULTIPLIED, width, height);
+        if (!bitmap_data)
+        {
+            DebugLog("[TinyCEF] FaviconDecodeTask - Falha ao converter para RGBA");
+            return;
+        }
+
+        const size_t expected_size = static_cast<size_t>(width) * height * 4;
+        const size_t data_size = bitmap_data->GetSize();
+        if (data_size != expected_size)
+        {
+            DebugLog("[TinyCEF] FaviconDecodeTask - Tamanho RGBA inesperado");
+            return;
+        }
+
+        std::vector<unsigned char> rgba(expected_size);
+        bitmap_data->GetData(rgba.data(), expected_size, 0);
+
+        for (size_t i = 0; i + 3 < expected_size; i += 4)
+        {
+            const uint8_t a = rgba[i + 3];
+            if (a == 0)
+            {
+                rgba[i] = rgba[i + 1] = rgba[i + 2] = 0;
+                continue;
+            }
+
+            rgba[i] = static_cast<uint8_t>((static_cast<uint32_t>(rgba[i]) * 255 + a / 2) / a);
+            rgba[i + 1] = static_cast<uint8_t>((static_cast<uint32_t>(rgba[i + 1]) * 255 + a / 2) / a);
+            rgba[i + 2] = static_cast<uint8_t>((static_cast<uint32_t>(rgba[i + 2]) * 255 + a / 2) / a);
+        }
+
+        std::lock_guard<std::mutex> lock(g_state_mutex);
+        g_favicon_data = std::move(png_data_);
+        g_favicon_width = width;
+        g_favicon_height = height;
+        g_favicon_rgba_data = std::move(rgba);
+        g_favicon_changed = true;
+    }
+
+private:
+    std::vector<uint8_t> png_data_;
+
+    IMPLEMENT_REFCOUNTING(FaviconDecodeTask);
+};
+
+// CORREÇÃO: Helper class com gerenciamento adequado de memória e despacho para UI
 class FaviconDownloader : public CefURLRequestClient
 {
 public:
@@ -58,7 +133,7 @@ public:
         if (request->GetRequestStatus() == UR_SUCCESS && request->GetResponse()->GetStatus() == 200)
         {
             DebugLogFormat("[TinyCEF] Favicon baixado com sucesso - %zu bytes", m_data.size());
-            ProcessFaviconData();
+            CefPostTask(TID_UI, new FaviconDecodeTask(std::move(m_data)));
         }
         else
         {
@@ -97,38 +172,6 @@ public:
         CefRefPtr<CefAuthCallback> callback) override
     {
         return false;
-    }
-
-private:
-    void ProcessFaviconData()
-    {
-        if (m_data.size() < 8 ||
-            m_data[0] != 0x89 || m_data[1] != 0x50 || m_data[2] != 0x4E || m_data[3] != 0x47)
-        {
-            DebugLog("[TinyCEF] Formato de favicon não suportado (apenas PNG)");
-            return;
-        }
-
-        if (m_data.size() < 24)
-        {
-            DebugLog("[TinyCEF] PNG inválido - muito pequeno");
-            return;
-        }
-
-        int width = (m_data[16] << 24) | (m_data[17] << 16) | (m_data[18] << 8) | m_data[19];
-        int height = (m_data[20] << 24) | (m_data[21] << 16) | (m_data[22] << 8) | m_data[23];
-
-        DebugLogFormat("[TinyCEF] Favicon PNG detectado - %dx%d", width, height);
-
-        // CORREÇÃO: Limpar favicon antigo antes de armazenar novo
-        std::lock_guard<std::mutex> lock(g_state_mutex);
-        g_favicon_data.clear();
-        g_favicon_data.shrink_to_fit();
-
-        g_favicon_data = m_data;
-        g_favicon_width = width;
-        g_favicon_height = height;
-        g_favicon_changed = true;
     }
 
     std::vector<uint8_t> m_data;
@@ -196,6 +239,8 @@ void TinyCEFClient::OnBeforeClose(CefRefPtr<CefBrowser> browser)
         std::lock_guard<std::mutex> lock(g_state_mutex);
         g_favicon_data.clear();
         g_favicon_data.shrink_to_fit();
+        g_favicon_rgba_data.clear();
+        g_favicon_rgba_data.shrink_to_fit();
         g_favicon_width = 0;
         g_favicon_height = 0;
         g_favicon_changed = false;
@@ -206,6 +251,7 @@ void TinyCEFClient::OnBeforeClose(CefRefPtr<CefBrowser> browser)
     g_browser_created = false;
     g_can_go_back = false;
     g_can_go_forward = false;
+    m_favicon_downloader = nullptr;
 }
 
 bool TinyCEFClient::OnBeforePopup(
@@ -426,10 +472,6 @@ void TinyCEFClient::DownloadFavicon(const std::string& url)
     request->SetURL(url);
     request->SetMethod("GET");
 
-    // O CefRefPtr vai gerenciar a memória automaticamente
-    CefRefPtr<FaviconDownloader> downloader = new FaviconDownloader();
-    CefURLRequest::Create(request, downloader.get(), nullptr);
-
-    // CORREÇÃO: downloader será liberado automaticamente pelo CefRefPtr
-    // quando a requisição terminar
+    m_favicon_downloader = new FaviconDownloader();
+    CefURLRequest::Create(request, m_favicon_downloader, nullptr);
 }
