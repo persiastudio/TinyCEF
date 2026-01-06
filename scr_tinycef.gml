@@ -1,9 +1,7 @@
-// scr_tinycef.gml - VERSÃO CORRIGIDA COMPLETA
-
 //DLL e Runtime
 function tinycef_start_dll()
 {
-	show_debug_message("[TinyCEF DLL - V1.14.3 | CEF 143.0.13]");
+	show_debug_message("[TinyCEF DLL - V1.15.0 | CEF 143.0.13]");
 	show_debug_message("[TinyCEF DLL] Starting TinyCEF DLL...");
 	
 	#macro DLL "TinyCEF.dll"
@@ -26,6 +24,10 @@ function tinycef_start_dll()
 	
 	global.cef_fn_close_browser = 
 	external_define(DLL, "tinycef_close_browser", dll_cdecl, ty_real, 0);
+
+	// Foco (Novo para Caret/Cursor)
+	global.cef_fn_set_focus = 
+	external_define(DLL, "tinycef_set_focus", dll_cdecl, ty_real, 1, ty_real);
 	
 	// ⭐ CORRIGIDO: Manter ty_string (GameMaker passa ponteiro como string)
 	global.cef_fn_set_target_buffer = 
@@ -138,6 +140,13 @@ function tinycef_set_framerate(fr)
 {
 	show_debug_message("[TinyCEF Browser Handler] Setting framerate: " + string(fr));
 	return external_call(global.cef_fn_set_framerate, fr);
+}
+
+function tinycef_set_focus(focused)
+{
+	// focused deve ser true (1) ou false (0)
+	show_debug_message("[TinyCEF Browser Handler] Setting focus: " + string(focused));
+	return external_call(global.cef_fn_set_focus, focused);
 }
 
 function tinycef_init(width, height)
@@ -642,11 +651,15 @@ function tinycef_tabs_close(index)
 
 function tinycef_tabs_get_active()
 {
-	if (global.browser_active_index >= 0 && global.browser_active_index < array_length(global.browser_tabs))
+	if (global.browser_active_index >= 0 
+	&& global.browser_active_index < array_length(global.browser_tabs))
 	{
-		return global.browser_tabs[global.browser_active_index];
+		return global.browser_active_index;
 	}
-	return undefined;
+	else
+	{
+		return undefined;
+	}
 }
 
 function tinycef_tabs_count()
