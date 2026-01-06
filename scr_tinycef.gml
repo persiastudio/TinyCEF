@@ -1,7 +1,7 @@
 //DLL e Runtime
 function tinycef_start_dll()
 {
-	show_debug_message("[TinyCEF DLL - V1.15.0 | CEF 143.0.13]");
+	show_debug_message("[TinyCEF DLL - V1.15.1 | CEF 143.0.13]");
 	show_debug_message("[TinyCEF DLL] Starting TinyCEF DLL...");
 	
 	#macro DLL "TinyCEF.dll"
