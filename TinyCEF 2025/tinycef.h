@@ -11,7 +11,7 @@
 
 #include <Windows.h>
 
-// Macro para exportação
+// Macro para exportaÃ§Ã£o
 #ifdef TINYCEF_EXPORTS
 #define TINYCEF_API __declspec(dllexport)
 #else
@@ -20,7 +20,7 @@
 
 extern "C"
 {
-    // Inicialização
+    // InicializaÃ§Ã£o
     TINYCEF_API double tinycef_set_locale(const char* locale);
     TINYCEF_API double tinycef_init(double width, double height);
     TINYCEF_API double tinycef_shutdown();
@@ -30,7 +30,7 @@ extern "C"
     TINYCEF_API double tinycef_close_browser();
     TINYCEF_API double tinycef_set_framerate(double fps);
 
-    // URL/Navegação
+    // URL/NavegaÃ§Ã£o
     TINYCEF_API double tinycef_load_url(const char* url);
     TINYCEF_API const char* tinycef_get_url();
     TINYCEF_API const char* tinycef_get_title();
