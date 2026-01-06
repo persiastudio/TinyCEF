@@ -6,13 +6,13 @@ static std::mutex g_mutex;
 
 // Double buffering para evitar race conditions + leak
 static std::vector<uint8_t> g_frame_back;  // CEF escreve aqui
-static std::vector<uint8_t> g_frame_front; // GM lÍ daqui
+static std::vector<uint8_t> g_frame_front; // GM l√™ daqui
 
 static int g_w = 0;
 static int g_h = 0;
 static bool g_ready = false;
 
-// Contador de frames para detectar ac˙mulo
+// Contador de frames para detectar ac√∫mulo
 static size_t g_total_frames = 0;
 static size_t g_last_cleanup_frame = 0;
 static const size_t CLEANUP_INTERVAL = 300; // A cada 300 frames (5 segundos a 60fps)
@@ -25,10 +25,10 @@ void TinyCEFBridge_SetFrame(const uint8_t* src, int w, int h)
 
     g_total_frames++;
 
-    // CORRE«√O 1: ForÁar limpeza periÛdica para evitar fragmentaÁ„o
+    // CORRE√á√ÉO 1: For√ßar limpeza peri√≥dica para evitar fragmenta√ß√£o
     if (g_total_frames - g_last_cleanup_frame >= CLEANUP_INTERVAL)
     {
-        // Liberar memÛria n„o utilizada
+        // Liberar mem√≥ria n√£o utilizada
         g_frame_back.clear();
         g_frame_back.shrink_to_fit();
 
@@ -38,8 +38,8 @@ void TinyCEFBridge_SetFrame(const uint8_t* src, int w, int h)
         g_last_cleanup_frame = g_total_frames;
     }
 
-    // CORRE«√O 2: Usar reserve + assign ao invÈs de resize + memcpy
-    // Isso evita crescimento desnecess·rio do vector
+    // CORRE√á√ÉO 2: Usar reserve + assign ao inv√©s de resize + memcpy
+    // Isso evita crescimento desnecess√°rio do vector
     if (g_frame_back.capacity() < size)
     {
         g_frame_back.reserve(size);
@@ -59,7 +59,7 @@ int TinyCEFBridge_CopyFrame(uint8_t* dst, size_t maxSize)
 {
     std::lock_guard<std::mutex> lock(g_mutex);
 
-    // CORRE«√O 3: Resetar ANTES de checar, para evitar leituras duplicadas
+    // CORRE√á√ÉO 3: Resetar ANTES de checar, para evitar leituras duplicadas
     if (!g_ready)
         return 0;
 
@@ -69,7 +69,7 @@ int TinyCEFBridge_CopyFrame(uint8_t* dst, size_t maxSize)
     if (required > maxSize || required == 0)
         return 0;
 
-    // Copiar do buffer front (n„o est· sendo escrito pelo CEF)
+    // Copiar do buffer front (n√£o est√° sendo escrito pelo CEF)
     memcpy(dst, g_frame_front.data(), required);
 
     return 1;
@@ -81,7 +81,7 @@ int TinyCEFBridge_FrameReady()
     return g_ready ? 1 : 0;
 }
 
-// NOVA FUN«√O: ForÁar limpeza manual
+// NOVA FUN√á√ÉO: For√ßar limpeza manual
 void TinyCEFBridge_Cleanup()
 {
     std::lock_guard<std::mutex> lock(g_mutex);
