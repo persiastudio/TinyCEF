@@ -11,7 +11,7 @@
 
 #include <Windows.h>
 
-// Macro para exportaÃ§Ã£o
+// Macro para exportação
 #ifdef TINYCEF_EXPORTS
 #define TINYCEF_API __declspec(dllexport)
 #else
@@ -20,7 +20,7 @@
 
 extern "C"
 {
-    // InicializaÃ§Ã£o
+    // Inicialização
     TINYCEF_API double tinycef_set_locale(const char* locale);
     TINYCEF_API double tinycef_init(double width, double height);
     TINYCEF_API double tinycef_shutdown();
@@ -29,8 +29,9 @@ extern "C"
     TINYCEF_API double tinycef_create_browser(double width, double height);
     TINYCEF_API double tinycef_close_browser();
     TINYCEF_API double tinycef_set_framerate(double fps);
+    TINYCEF_API double tinycef_set_focus(double focused); // Nova função para ativar o Caret
 
-    // URL/NavegaÃ§Ã£o
+    // URL/Navegação
     TINYCEF_API double tinycef_load_url(const char* url);
     TINYCEF_API const char* tinycef_get_url();
     TINYCEF_API const char* tinycef_get_title();

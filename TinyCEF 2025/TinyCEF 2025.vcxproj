@@ -31,7 +31,7 @@
     <ClInclude Include="tinycef_client.h" />
   </ItemGroup>
   <ItemGroup>
-    <Text Include="Version.txt" />
+    <Text Include="Changelog.txt" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <VCProjectVersion>17.0</VCProjectVersion>

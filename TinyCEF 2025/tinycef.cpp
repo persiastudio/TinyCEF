@@ -11,6 +11,7 @@
 #include <atomic>
 #include <functional>
 #include <mutex>
+#include <shlobj.h>
 
 #include "tinycef.h"
 #include "tinycef_app.h"
@@ -35,6 +36,30 @@ static void DebugLogFormat(const char* format, ...)
     vsnprintf(buffer, sizeof(buffer), format, args);
     va_end(args);
     DebugLog(buffer);
+}
+
+static std::string GetLocalAppDataPath()
+{
+    char path[MAX_PATH];
+
+    HRESULT hr = SHGetFolderPathA(nullptr, CSIDL_LOCAL_APPDATA, nullptr, SHGFP_TYPE_CURRENT, path);
+
+    if (FAILED(hr))
+    {
+        return "";
+    }
+
+    return std::string(path);
+}
+
+static void EnsureDirectoryExists(const std::string& dir)
+{
+    if (dir.empty())
+    {
+        return;
+    }
+
+    CreateDirectoryA(dir.c_str(), nullptr);
 }
 
 // Variáveis globais
@@ -164,7 +189,23 @@ extern "C"
         settings.log_severity = LOGSEVERITY_DISABLE;
 
         CefString(&settings.browser_subprocess_path).FromString(subprocPath);
-        CefString(&settings.cache_path).FromString(g_dll_dir + "\\cef_cache");
+        std::string appdata = GetLocalAppDataPath();
+
+        if (appdata.empty())
+        {
+            DebugLog("[TinyCEF] tinycef_init - ERRO: Não foi possível obter LocalAppData.");
+            return 0.0;
+        }
+
+        std::string cacheRoot = appdata + "\\TinyBox_OS\\TinyCEF";
+        std::string cachePath = cacheRoot + "\\cache";
+
+        EnsureDirectoryExists(cacheRoot);
+        EnsureDirectoryExists(cachePath);
+
+        CefString(&settings.cache_path).FromString(cachePath);
+        CefString(&settings.root_cache_path).FromString(cachePath);
+
         CefString(&settings.locale).FromString(g_locale);
 
         CefRefPtr<TinyCEFApp> app = new TinyCEFApp();
@@ -225,6 +266,18 @@ extern "C"
             });
 
         return posted ? 1.0 : 0.0;
+    }
+
+    TINYCEF_API double tinycef_set_focus(double focused)
+    {
+        if (!g_browser_created) return 0.0;
+        bool set = (focused > 0.5);
+        return PostToUI([set]() {
+            if (g_browser && g_browser->GetHost()) {
+                // No CEF 143 OSR, SetFocus(true) ativa o caret piscante
+                g_browser->GetHost()->SetFocus(set);
+            }
+            }) ? 1.0 : 0.0;
     }
 
     TINYCEF_API double tinycef_close_browser()
@@ -487,8 +540,7 @@ extern "C"
 
     TINYCEF_API double tinycef_mouse_down(double x, double y, double button)
     {
-        if (!g_browser_created)
-            return 0.0;
+        if (!g_browser_created) return 0.0;
 
         const int ix = static_cast<int>(x);
         const int iy = static_cast<int>(y);
@@ -497,12 +549,13 @@ extern "C"
 
         return PostToUI([ix, iy, btn]()
             {
-                if (!g_browser)
-                    return;
+                if (!g_browser) return;
 
                 CefRefPtr<CefBrowserHost> host = g_browser->GetHost();
-                if (!host)
-                    return;
+                if (!host) return;
+
+                // ESSENCIAL: Garante que o motor de renderização ative o cursor de texto
+                host->SetFocus(true);
 
                 CefMouseEvent mouse_event;
                 mouse_event.x = ix;
@@ -640,6 +693,8 @@ extern "C"
 
     TINYCEF_API double tinycef_char(double code)
     {
+        if (!g_browser_created) return 0.0;
+
         int charCode = static_cast<int>(code);
 
         CefKeyEvent key_event;
@@ -657,13 +712,9 @@ extern "C"
         if (GetAsyncKeyState(VK_MENU) & 0x8000)
             key_event.modifiers |= EVENTFLAG_ALT_DOWN;
 
-        if (!g_browser_created)
-            return 0.0;
-
         return PostToUI([key_event]()
             {
-                if (!g_browser)
-                    return;
+                if (!g_browser) return;
 
                 CefRefPtr<CefBrowserHost> host = g_browser->GetHost();
                 if (host)

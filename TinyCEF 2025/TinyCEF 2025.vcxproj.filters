@@ -43,6 +43,6 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <Text Include="Version.txt" />
+    <Text Include="Changelog.txt" />
   </ItemGroup>
 </Project>

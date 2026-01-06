@@ -1,3 +1,4 @@
+﻿// tinycef_app.h - VERSÃO FINAL INTEGRAL
 #pragma once
 
 #ifndef WIN32_LEAN_AND_MEAN
@@ -22,6 +23,13 @@ class TinyCEFApp :
 {
 public:
     TinyCEFApp() = default;
+
+    // CefApp methods
+    // ⭐ Essencial para injetar as flags de Caret e OSR no CEF 143
+    // Deve ser implementado em ambos os .cpp (DLL e SP)
+    void OnBeforeCommandLineProcessing(
+        const CefString& process_type,
+        CefRefPtr<CefCommandLine> command_line) override;
 
     // Browser process
     CefRefPtr<CefBrowserProcessHandler> GetBrowserProcessHandler() override;
