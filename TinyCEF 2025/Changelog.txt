@@ -1,7 +1,10 @@
-TinyCEF V1.15.0 Stable [CEF 143.0.13]
+TinyCEF V1.15.1 Stable [CEF 143.0.13]
 *C++ code 100% made by Claude Sonnet 4.5, GPT-5.2 and Gemini 3*
 
 [ - Changelog - ]
+TinyCEF V1.15.1 [CEF 143.0.13] - 06/01/2026 09:46
+- Added uBlock Origin Lite integration!
+
 TinyCEF V1.15.0 [CEF 143.0.13] - 06/01/2026 07:17
 - First Stable release!
 - Caret now REALLY works!
