@@ -35,29 +35,17 @@ int WINAPI wWinMain(
     _In_     int       nCmdShow
 )
 {
-    // Opcional: Anexar um debugger se necessário
-    // while (!IsDebuggerPresent()) Sleep(100);
-
     CefMainArgs main_args(hInstance);
 
-    // Criar a estrutura do App
+    // ⭐ Criar a estrutura do App que contém o OnRegisterCustomSchemes
     CefRefPtr<TinyCEFApp> app = new TinyCEFApp();
 
-    // No CEF moderno, as flags enviadas pelo processo pai (DLL) já chegam aqui 
-    // via linha de comando automática. Mas podemos reforçar comportamentos 
-    // específicos do renderizador aqui se necessário.
-
-    // Executar o subprocesso. 
-    // O CefExecuteProcess vai detectar se este é um processo de renderização,
-    // de GPU, de utilitário, etc., e agir de acordo.
+    // Executar o subprocesso repassando o app para registrar os esquemas no Renderizador
     int result = CefExecuteProcess(main_args, app, nullptr);
 
-    // Se o resultado for >= 0, significa que o CEF terminou a execução do subprocesso.
     if (result >= 0) {
         return result;
     }
 
-    // Se chegar aqui (retornar -1), algo está errado, pois o subprocesso 
-    // deveria ser tratado inteiramente pelo CefExecuteProcess.
     return -1;
 }
