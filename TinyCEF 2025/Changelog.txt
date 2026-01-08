@@ -1,7 +1,11 @@
-TinyCEF V1.15.1 Stable [CEF 143.0.13]
+TinyCEF V1.15.2 Stable [CEF 143.0.13] 
 *C++ code 100% made by Claude Sonnet 4.5, GPT-5.2 and Gemini 3*
 
-[ - Changelog - ]
+[ - Changelog - ] Date/Hour format: DD/MM/YYYY 24H (GMT -3)
+TinyCEF V1.15.2 [CEF 143.0.13] - 07/01/2026 17:51
+- Slight changes on tinycef_app.cpp 
+  (trying to access extensions page)
+
 TinyCEF V1.15.1 [CEF 143.0.13] - 06/01/2026 09:46
 - Added uBlock Origin Lite integration!
 

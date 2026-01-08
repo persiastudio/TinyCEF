@@ -43,6 +43,12 @@ void TinyCEFApp::OnBeforeCommandLineProcessing(
     command_line->AppendSwitchWithValue("disable-extensions-except", extension_path);
     command_line->AppendSwitch("disable-extensions-http-throttling");
 
+    // --- NOVAS FLAGS ADICIONADAS ---
+    command_line->AppendSwitch("allow-chrome-scheme");
+    command_line->AppendSwitchWithValue("extensions-install-verification", "bootstrap");
+    command_line->AppendSwitch("enable-extensions");
+    // -------------------------------
+
     // ============================================================
     // ⭐ PERFORMANCE (OSR)
     // ============================================================
