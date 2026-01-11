@@ -1,7 +1,7 @@
 //DLL e Runtime
 function tinycef_start_dll()
 {
-	show_debug_message("[TinyCEF DLL - V1.15.1 | CEF 143.0.13]");
+	show_debug_message("[TinyCEF DLL - V1.15.2 | CEF 143.0.13]");
 	show_debug_message("[TinyCEF DLL] Starting TinyCEF DLL...");
 	
 	#macro DLL "TinyCEF.dll"
@@ -156,31 +156,23 @@ function tinycef_init(width, height)
 	
 	if !file_exists("cef")
 	{
-		if (!global.cef_runtime_initialized)
-		{
-			show_debug_message("[TinyCEF RT] Runtime is OFF. Starting...");
-			var result = external_call(global.cef_fn_init, width, height);
+		show_debug_message("[TinyCEF RT] Runtime is OFF. Starting...");
+		var result = external_call(global.cef_fn_init, width, height);
 			
-			if (result)
-			{
-				show_debug_message("[TinyCEF RT] Runtime successfully started!");
-				global.cef_runtime_initialized = true;
-				var file = file_text_open_write("cef");
-				file_text_write_string(file, "1");
-				file_text_close(file);
-				return true;
-			}
-			else
-			{
-				show_debug_message("[TinyCEF RT] Runtime returned an error.");
-				global.cef_runtime_initialized = false;
-				return false;
-			}
+		if (result)
+		{
+			show_debug_message("[TinyCEF RT] Runtime successfully started!");
+			global.cef_runtime_initialized = true;
+			var file = file_text_open_write("cef");
+			file_text_write_string(file, "1");
+			file_text_close(file);
+			return true;
 		}
 		else
 		{
-			show_debug_message("[TinyCEF RT] RT is already ON.");
-			show_debug_message("[TinyCEF RT] RT start process aborted.");
+			show_debug_message("[TinyCEF RT] Runtime returned an error.");
+			global.cef_runtime_initialized = false;
+			return false;
 		}
 	}
 	else
@@ -215,7 +207,6 @@ function tinycef_frame_ready()
 	return external_call(global.cef_fn_frame_ready);
 }
 
-// ⭐ CORRIGIDO: Passar ponteiro direto (não converter para string!)
 function tinycef_set_target_buffer(buffer_ptr)
 {
 	return external_call(global.cef_fn_set_target_buffer, buffer_ptr);
@@ -267,13 +258,11 @@ function tinycef_title_changed()
 // Navegação
 function tinycef_go_back()
 {
-	show_debug_message("[TinyCEF Browser Handler] Going back");
 	return external_call(global.cef_fn_go_back);
 }
 
 function tinycef_go_forward()
 {
-	show_debug_message("[TinyCEF Browser Handler] Going forward");
 	return external_call(global.cef_fn_go_forward);
 }
 
@@ -289,17 +278,15 @@ function tinycef_can_go_forward()
 
 function tinycef_reload()
 {
-	show_debug_message("[TinyCEF Browser Handler] Reloading page");
 	return external_call(global.cef_fn_reload);
 }
 
 function tinycef_stop_load()
 {
-	show_debug_message("[TinyCEF Browser Handler] Stopping load");
 	return external_call(global.cef_fn_stop_load);
 }
 
-// ⭐ FAVICON RGBA (NOVO)
+//Favicon
 function tinycef_favicon_changed()
 {
 	return external_call(global.cef_fn_favicon_changed);
@@ -320,7 +307,6 @@ function tinycef_get_favicon_rgba_size()
 	return external_call(global.cef_fn_get_favicon_rgba_size);
 }
 
-// ⭐ CORRIGIDO: Passar ponteiro direto
 function tinycef_copy_favicon_rgba(buffer_ptr, max_size)
 {
 	return external_call(global.cef_fn_copy_favicon_rgba, buffer_ptr, max_size);
@@ -328,16 +314,9 @@ function tinycef_copy_favicon_rgba(buffer_ptr, max_size)
 
 function tinycef_store_favicon(tab_index)
 {
-	show_debug_message("╔════════════════════════════════════════════╗");
-	show_debug_message("║  tinycef_store_favicon(" + string(tab_index) + ")");
-	show_debug_message("╚════════════════════════════════════════════╝");
-
 	var w = floor(tinycef_get_favicon_width_px());
 	var h = floor(tinycef_get_favicon_height_px());
 	var size_rgba = floor(tinycef_get_favicon_rgba_size());
-
-	show_debug_message("[FAVICON] 1. Dimensões: " + string(w) + "×" + string(h));
-	show_debug_message("[FAVICON] 2. RGBA size: " + string(size_rgba) + " bytes");
 
 	if (w <= 0 || h <= 0 || size_rgba <= 0)
 	{
@@ -370,14 +349,12 @@ function tinycef_store_favicon(tab_index)
 		return;
 	}
 
-	show_debug_message("[FAVICON] 3. Criando buffer e copiando...");
 	var buff = buffer_create(size_rgba, buffer_fixed, 1);
 	
 	// ⭐ CORRIGIDO: Passar ponteiro direto
 	var _ptr = buffer_get_address(buff);
 	var copied = tinycef_copy_favicon_rgba(_ptr, size_rgba);
 
-	show_debug_message("[FAVICON] 4. Bytes copiados: " + string(copied));
 
 	if (copied != size_rgba)
 	{
@@ -411,10 +388,7 @@ function tinycef_store_favicon(tab_index)
 		return;
 	}
 
-	// ⭐ Buffer → Surface (GameMaker espera BGRA, C++ já converte!)
-	show_debug_message("[FAVICON] 5. buffer_set_surface → surf_src");
 	buffer_set_surface(buff, surf_src, 0);
-
 	buffer_delete(buff);
 
 	// Surface final 16×16
@@ -434,16 +408,11 @@ function tinycef_store_favicon(tab_index)
 		return;
 	}
 
-	show_debug_message("[FAVICON] 6. Escalando para 16×16");
 	surface_set_target(surf_final);
 	draw_clear_alpha(c_black, 0);
-	gpu_set_texfilter(1);
 	draw_surface_stretched(surf_src, 0, 0, 16, 16);
-	gpu_set_texfilter(0);
 	surface_reset_target();
-
 	surface_free(surf_src);
-
 	if (surface_exists(global.browser_favicon_surface[tab_index]))
 	{
 		surface_free(global.browser_favicon_surface[tab_index]);
@@ -451,10 +420,6 @@ function tinycef_store_favicon(tab_index)
 
 	global.browser_favicon_surface[tab_index] = surf_final;
 	global.browser_favicon_valid[tab_index] = true;
-
-	show_debug_message("[FAVICON] ✓✓✓ SUCESSO! ✓✓✓");
-	show_debug_message("[FAVICON] Surface final: " + string(surf_final));
-	show_debug_message("╚════════════════════════════════════════════╝");
 }
 
 // Peripheral Input
@@ -504,7 +469,7 @@ function tinycef_tabs_init()
 	global.browser_favicon_valid = array_create(5, false);
 }
 
-function tinycef_tabs_new(url, width, height, _layer)
+function tinycef_tabs_new(url, width, height, _layer, handle)
 {
 	if (array_length(global.browser_tabs) >= global.browser_max_tabs)
 	{
@@ -514,7 +479,7 @@ function tinycef_tabs_new(url, width, height, _layer)
 	
 	show_debug_message("[TinyCEF Tab Handler] Criando nova aba: " + url);
 	
-	var browser_inst = instance_create_layer(global.sur_x, global.cef_y, _layer, obj_tinycef_core);
+	var browser_inst = instance_create_layer(global.sur_x, global.cef_y, _layer, obj_tinycef_core, {l: handle});
 	
 	with (browser_inst)
 	{
@@ -690,25 +655,22 @@ function tinycef_tabs_update_info(browser_instance)
 	if (tinycef_url_changed())
 	{
 		tab.url = tinycef_get_url();
-		show_debug_message("[TinyBox Tabs] URL atualizada na aba " + string(idx) + ": " + tab.url);
 	}
 
 	if (tinycef_title_changed())
 	{
 		tab.title = tinycef_get_title();
-		show_debug_message("[TinyBox Tabs] Título atualizado na aba " + string(idx) + ": " + tab.title);
 	}
 
 	if (tinycef_favicon_changed())
 	{
-		show_debug_message("[TinyBox Tabs] Favicon mudou na aba " + string(idx));
 		tinycef_store_favicon(idx);
 	}
 }
 
 function tinycef_tabs_cleanup()
 {
-	show_debug_message("[TinyCEF Tabs] Limpando sistema...");
+	show_debug_message("[TinyCEF Tabs] Cleanup start...");
 
 	for (var i = 0; i < array_length(global.browser_tabs); i++)
 	{
@@ -738,5 +700,5 @@ function tinycef_tabs_cleanup()
 	global.browser_favicon_surface = array_create(5, -1);
 	global.browser_favicon_valid = array_create(5, false);
 
-	show_debug_message("[TinyCEF Tabs] Cleanup completo");
+	show_debug_message("[TinyCEF Tabs] Cleanup done.");
 }
