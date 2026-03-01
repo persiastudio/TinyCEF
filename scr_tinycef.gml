@@ -1,7 +1,7 @@
 //DLL e Runtime
 function tinycef_start_dll()
 {
-	show_debug_message("[TinyCEF DLL - V1.15.2 | CEF 143.0.13]");
+	show_debug_message("[TinyCEF DLL - V1.15.3 | CEF 143.0.13]");
 	show_debug_message("[TinyCEF DLL] Starting TinyCEF DLL...");
 	
 	#macro DLL "TinyCEF.dll"
@@ -29,7 +29,6 @@ function tinycef_start_dll()
 	global.cef_fn_set_focus = 
 	external_define(DLL, "tinycef_set_focus", dll_cdecl, ty_real, 1, ty_real);
 	
-	// ⭐ CORRIGIDO: Manter ty_string (GameMaker passa ponteiro como string)
 	global.cef_fn_set_target_buffer = 
 	external_define(DLL, "tinycef_set_target_buffer", dll_cdecl, ty_real, 1, ty_string);
 	
@@ -54,6 +53,7 @@ function tinycef_start_dll()
 	
 	global.cef_fn_title_changed = 
 	external_define(DLL, "tinycef_title_changed", dll_cdecl, ty_real, 0);
+
 	
 	// Navegação
 	global.cef_fn_go_back = 
@@ -86,8 +86,7 @@ function tinycef_start_dll()
 	
 	global.cef_fn_get_favicon_rgba_size = 
 	external_define(DLL, "tinycef_get_favicon_rgba_size", dll_cdecl, ty_real, 0);
-	
-	// ⭐ CORRIGIDO: ty_string
+
 	global.cef_fn_copy_favicon_rgba =
 	external_define(DLL, "tinycef_copy_favicon_rgba", dll_cdecl, ty_real, 2, ty_string, ty_real);
 	
@@ -162,7 +161,6 @@ function tinycef_init(width, height)
 		if (result)
 		{
 			show_debug_message("[TinyCEF RT] Runtime successfully started!");
-			global.cef_runtime_initialized = true;
 			var file = file_text_open_write("cef");
 			file_text_write_string(file, "1");
 			file_text_close(file);
@@ -171,13 +169,11 @@ function tinycef_init(width, height)
 		else
 		{
 			show_debug_message("[TinyCEF RT] Runtime returned an error.");
-			global.cef_runtime_initialized = false;
 			return false;
 		}
 	}
 	else
 	{
-		global.cef_runtime_initialized = true;
 		show_debug_message("[TinyCEF RT] RT is already ON.");
 		show_debug_message("[TinyCEF RT] RT start process aborted.");
 	}
