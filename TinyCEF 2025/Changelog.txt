@@ -1,7 +1,11 @@
-TinyCEF V1.15.2 Stable [CEF 143.0.13] 
+[ - Changelog - ] Date/Hour format: DD/MM/YYYY 24H (GMT -3)
 *C++ code 100% made by Claude Sonnet 4.5, GPT-5.2 and Gemini 3*
 
-[ - Changelog - ] Date/Hour format: DD/MM/YYYY 24H (GMT -3)
+Current version: TinyCEF V1.15.3 Stable [CEF 143.0.13]
+
+TinyCEF V1.15.3 [CEF 143.0.13] - 19/01/2026 22:13
+- Fixed uBlock Origin Lite not loading in compiled project
+
 TinyCEF V1.15.2 [CEF 143.0.13] - 07/01/2026 17:51
 - Slight changes on tinycef_app.cpp 
   (trying to access extensions page)
