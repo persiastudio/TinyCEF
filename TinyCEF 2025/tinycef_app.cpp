@@ -207,6 +207,10 @@ void TinyCEFApp::OnBeforeCommandLineProcessing(
     command_line->AppendSwitchWithValue("extensions-install-verification", "bootstrap");
     command_line->AppendSwitch("enable-extensions");
     command_line->AppendSwitch("disable-extensions-file-access-check");
+    command_line->AppendSwitch("enable-extension-activity-logging");
+    command_line->AppendSwitchWithValue("allow-extension-activity-ui", "true");
+    command_line->AppendSwitch("allow-chrome-scheme-url");
+    command_line->AppendSwitch("enable-experimental-extension-apis");
 
     // ⭐ Desabilitar logging para não abrir CMD
     command_line->AppendSwitch("disable-logging");
@@ -220,7 +224,6 @@ void TinyCEFApp::OnBeforeCommandLineProcessing(
     }
 
     command_line->AppendSwitch("disable-gpu-compositing");
-    command_line->AppendSwitch("enable-begin-frame-scheduling");
     command_line->AppendSwitch("enable-gpu-rasterization");
 }
 

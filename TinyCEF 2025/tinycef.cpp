@@ -218,6 +218,11 @@ extern "C"
 
         g_cef_initialized = true;
         DebugLog("[TinyCEF] tinycef_init - CEF runtime inicializado!");
+        // Cria o lock file na pasta do cache
+        std::string lockPath = appdata + "\\TinyBox_OS\\TinyCEF\\CEF";
+        HANDLE hFile = CreateFileA(lockPath.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (hFile != INVALID_HANDLE_VALUE) CloseHandle(hFile);
+        DebugLog("[TinyCEF] Lock file criado.");
 
         return tinycef_create_browser(width, height);
     }
@@ -259,7 +264,7 @@ extern "C"
                 window_info.SetAsWindowless(nullptr);
 
                 CefBrowserSettings browser_settings;
-                browser_settings.windowless_frame_rate = 120;
+                browser_settings.windowless_frame_rate = 1000;
 
                 CefBrowserHost::CreateBrowser(window_info, g_client, "about:blank",
                     browser_settings, nullptr, nullptr);
@@ -324,8 +329,6 @@ extern "C"
         }
 
         int target_fps = static_cast<int>(fps);
-        if (target_fps < 30) target_fps = 30;
-        if (target_fps > 240) target_fps = 240;
 
         bool posted = PostToUI([target_fps]()
             {
@@ -508,6 +511,12 @@ extern "C"
 
         g_cef_initialized = false;
         DebugLog("[TinyCEF] tinycef_shutdown - Shutdown completo");
+        // Deleta o lock file
+        std::string appdata_sd = GetLocalAppDataPath();
+        std::string lockPath_sd = appdata_sd + "\\TinyBox_OS\\TinyCEF\\CEF";
+        DeleteFileA(lockPath_sd.c_str());
+        DebugLog("[TinyCEF] Lock file deletado.");
+
         return 1.0;
     }
 

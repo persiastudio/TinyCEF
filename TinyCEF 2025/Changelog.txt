@@ -1,7 +1,15 @@
 [ - Changelog - ] Date/Hour format: DD/MM/YYYY 24H (GMT -3)
-*C++ code 100% made by Claude Sonnet 4.5, GPT-5.2 and Gemini 3*
+*C++ code 100% made by Claude Sonnet 4.5 -> 4.6, GPT-5.2 and Gemini 3*
 
-Current version: TinyCEF V1.15.3 Stable [CEF 143.0.13]
+Current version: TinyCEF V1.16.0 Stable [CEF 145.0.27]
+
+TinyCEF V1.16.0 [CEF 145.0.27] - 01/03/2026 09:33
+- Now, the CEF itself creates the "CEF" file. This prevents
+GameMaker from crashing if you restart the game;
+- New flags trying to make UBO dashboard page work;
+- Frame Scheduling removed;
+- Framerate caps removed, now it's up to 1000!
+- Updated CEF version (Chromium 145.0.7632.117).
 
 TinyCEF V1.15.3 [CEF 143.0.13] - 19/01/2026 22:13
 - Fixed uBlock Origin Lite not loading in compiled project
