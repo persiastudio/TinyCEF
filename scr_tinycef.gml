@@ -1,7 +1,7 @@
 //DLL e Runtime
 function tinycef_start_dll()
 {
-	show_debug_message("[TinyCEF DLL - V1.15.3 | CEF 143.0.13]");
+	show_debug_message("[TinyCEF DLL - V1.16.0 | CEF 145.0.27]");
 	show_debug_message("[TinyCEF DLL] Starting TinyCEF DLL...");
 	
 	#macro DLL "TinyCEF.dll"
@@ -153,7 +153,7 @@ function tinycef_init(width, height)
 	show_debug_message("[TinyCEF RT] TinyCEF Runtime Initialization called.");
 	show_debug_message("[TinyCEF RT] Checking Runtime status...");
 	
-	if !file_exists("cef")
+	if !file_exists("TinyCEF//CEF")
 	{
 		show_debug_message("[TinyCEF RT] Runtime is OFF. Starting...");
 		var result = external_call(global.cef_fn_init, width, height);
@@ -161,9 +161,6 @@ function tinycef_init(width, height)
 		if (result)
 		{
 			show_debug_message("[TinyCEF RT] Runtime successfully started!");
-			var file = file_text_open_write("cef");
-			file_text_write_string(file, "1");
-			file_text_close(file);
 			return true;
 		}
 		else
@@ -182,7 +179,6 @@ function tinycef_init(width, height)
 function tinycef_shutdown()
 {
 	show_debug_message("[TinyCEF RT] Shutting TinyCEF Runtime down...");
-	file_delete("cef");
 	return external_call(global.cef_fn_shutdown);
 }
 
@@ -231,7 +227,7 @@ function tinycef_get_title()
 	
 	if (t == "about:blank")
 	{
-		final_t = global.systext[global.language][9, 0];
+		final_t = krnl_text(9, 0);
 	}
 	else
 	{
@@ -475,7 +471,7 @@ function tinycef_tabs_new(url, width, height, _layer, handle)
 	
 	show_debug_message("[TinyCEF Tab Handler] Criando nova aba: " + url);
 	
-	var browser_inst = instance_create_layer(global.sur_x, global.cef_y, _layer, obj_tinycef_core, {l: handle});
+	var browser_inst = instance_create_layer(BsmLeft, TCEFSpY, _layer, obj_tinycef_core, {l: handle});
 	
 	with (browser_inst)
 	{
