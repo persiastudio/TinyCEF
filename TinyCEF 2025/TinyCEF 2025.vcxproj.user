@@ -4,5 +4,6 @@
     <LocalDebuggerCommand>"C:\ProgramData\GameMakerStudio2\Cache\runtimes\runtime-2024.14.0.251\windows\x64\Runner.exe"</LocalDebuggerCommand>
     <DebuggerFlavor>WindowsLocalDebugger</DebuggerFlavor>
     <LocalDebuggerCommandArguments>--game "C:\Users\gabri\AppData\Local\GameMakerStudio2\GMS2TEMP\TinyBox_641EE98F_VM\TinyBox.win"</LocalDebuggerCommandArguments>
+    <LocalDebuggerCommandArgumentsHistory>--game "C:\Users\gabri\AppData\Local\GameMakerStudio2\GMS2TEMP\TinyBox_641EE98F_VM\TinyBox.win"|</LocalDebuggerCommandArgumentsHistory>
   </PropertyGroup>
 </Project>

@@ -225,6 +225,14 @@ void TinyCEFApp::OnBeforeCommandLineProcessing(
 
     command_line->AppendSwitch("disable-gpu-compositing");
     command_line->AppendSwitch("enable-gpu-rasterization");
+    // Sync e framerate estável
+    command_line->AppendSwitch("disable-frame-rate-limit");
+    command_line->AppendSwitch("disable-gpu-vsync");
+    command_line->AppendSwitch("disable-backgrounding-occluded-windows");
+    command_line->AppendSwitch("disable-renderer-backgrounding");
+    command_line->AppendSwitch("disable-background-timer-throttling");
+    command_line->AppendSwitch("disable-hang-monitor");
+    command_line->AppendSwitchWithValue("num-raster-threads", "4");
 }
 
 CefRefPtr<CefBrowserProcessHandler> TinyCEFApp::GetBrowserProcessHandler()

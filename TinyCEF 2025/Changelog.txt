@@ -1,7 +1,11 @@
 [ - Changelog - ] Date/Hour format: DD/MM/YYYY 24H (GMT -3)
 *C++ code 100% made by Claude Sonnet 4.5 -> 4.6, GPT-5.2 and Gemini 3*
 
-Current version: TinyCEF V1.16.0 Stable [CEF 145.0.27]
+Current version: TinyCEF V1.16.1 Stable [CEF 145.0.27]
+
+TinyCEF V1.16.1 [CEF 145.0.27] - 17/03/2026 14:11
+-TinyCEF-SP proccess now opens in Above Normal priority;
+-New framerate optimizations.
 
 TinyCEF V1.16.0 [CEF 145.0.27] - 01/03/2026 09:33
 - Now, the CEF itself creates the "CEF" file. This prevents
