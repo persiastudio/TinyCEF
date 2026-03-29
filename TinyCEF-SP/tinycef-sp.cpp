@@ -41,6 +41,7 @@ int WINAPI wWinMain(
     CefRefPtr<TinyCEFApp> app = new TinyCEFApp();
 
     // Executar o subprocesso repassando o app para registrar os esquemas no Renderizador
+    SetPriorityClass(GetCurrentProcess(), ABOVE_NORMAL_PRIORITY_CLASS);
     int result = CefExecuteProcess(main_args, app, nullptr);
 
     if (result >= 0) {
