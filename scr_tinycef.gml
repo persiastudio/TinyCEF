@@ -1,7 +1,7 @@
 //DLL e Runtime
 function tinycef_start_dll()
 {
-	show_debug_message("[TinyCEF DLL - V1.16.0 | CEF 145.0.27]");
+	show_debug_message("[TinyCEF DLL - V1.16.1 | CEF 145.0.27]");
 	show_debug_message("[TinyCEF DLL] Starting TinyCEF DLL...");
 	
 	#macro DLL "TinyCEF.dll"
@@ -693,4 +693,15 @@ function tinycef_tabs_cleanup()
 	global.browser_favicon_valid = array_create(5, false);
 
 	show_debug_message("[TinyCEF Tabs] Cleanup done.");
+}
+
+function tinycef_process_mouse_button(button, rel_x, rel_y)
+{
+    var now  = mouse_check_button(button);
+    var prev = cef_mouse_prev[button];
+
+    if (now && !prev) { tinycef_mouse_down(rel_x, rel_y, button); }
+    else if (!now && prev) { tinycef_mouse_up(rel_x, rel_y, button); }
+
+    cef_mouse_prev[button] = now;
 }
