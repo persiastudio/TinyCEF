@@ -1,0 +1,1 @@
+tinycef_tabs_close(context);
