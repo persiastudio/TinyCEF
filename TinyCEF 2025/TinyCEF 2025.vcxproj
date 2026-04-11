@@ -29,6 +29,7 @@
     <ClInclude Include="tinycef_app.h" />
     <ClInclude Include="tinycef_bridge.h" />
     <ClInclude Include="tinycef_client.h" />
+    <ClInclude Include="tinycef_slots.h" />
   </ItemGroup>
   <ItemGroup>
     <Text Include="Changelog.txt" />

@@ -1,4 +1,4 @@
-﻿// tinycef_client.h - VERSÃO CORRIGIDA
+﻿// tinycef_client.h - V2.0 MULTI-BROWSER (per-slot)
 #pragma once
 
 #ifndef WIN32_LEAN_AND_MEAN
@@ -29,8 +29,10 @@ class TinyCEFClient :
     public CefDisplayHandler
 {
 public:
-    TinyCEFClient(int width, int height);
+    TinyCEFClient(int width, int height, int slot_id);
     virtual ~TinyCEFClient();
+
+    int GetSlotId() const { return m_slot_id; }
 
     // CefClient
     virtual CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override { return this; }
@@ -80,6 +82,7 @@ public:
     virtual void OnFaviconURLChange(CefRefPtr<CefBrowser> browser, const std::vector<CefString>& icon_urls) override;
 
 private:
+    int m_slot_id;
     int m_width;
     int m_height;
     CefRefPtr<CefBrowser> m_browser;

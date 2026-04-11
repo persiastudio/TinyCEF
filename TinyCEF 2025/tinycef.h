@@ -1,4 +1,4 @@
-// tinycef.h
+// tinycef.h - V2.0
 #pragma once
 
 #ifndef WIN32_LEAN_AND_MEAN
@@ -11,7 +11,6 @@
 
 #include <Windows.h>
 
-// Macro para exportação
 #ifdef TINYCEF_EXPORTS
 #define TINYCEF_API __declspec(dllexport)
 #else
@@ -20,51 +19,51 @@
 
 extern "C"
 {
-    // Inicialização
-    TINYCEF_API double tinycef_set_locale(const char* locale);
-    TINYCEF_API double tinycef_init(double width, double height);
-    TINYCEF_API double tinycef_shutdown();
+	// Runtime (sem browser_id - globais do CEF)
+	TINYCEF_API double tinycef_set_locale(const char* locale);
+	TINYCEF_API double tinycef_init(double width, double height);
+	TINYCEF_API double tinycef_shutdown();
 
-    // Browser
-    TINYCEF_API double tinycef_create_browser(double width, double height);
-    TINYCEF_API double tinycef_close_browser();
-    TINYCEF_API double tinycef_set_framerate(double fps);
-    TINYCEF_API double tinycef_set_focus(double focused); // Nova função para ativar o Caret
+	// Browser (browser_id = slot index retornado por tinycef_create_browser)
+	TINYCEF_API double tinycef_create_browser(double width, double height);
+	TINYCEF_API double tinycef_close_browser(double browser_id);
+	TINYCEF_API double tinycef_set_framerate(double browser_id, double fps);
+	TINYCEF_API double tinycef_set_focus(double browser_id, double focused);
 
-    // URL/Navegação
-    TINYCEF_API double tinycef_load_url(const char* url);
-    TINYCEF_API const char* tinycef_get_url();
-    TINYCEF_API const char* tinycef_get_title();
-    TINYCEF_API double tinycef_url_changed();
-    TINYCEF_API double tinycef_title_changed();
-    TINYCEF_API double tinycef_go_back();
-    TINYCEF_API double tinycef_go_forward();
-    TINYCEF_API double tinycef_can_go_back();
-    TINYCEF_API double tinycef_can_go_forward();
-    TINYCEF_API double tinycef_reload();
-    TINYCEF_API double tinycef_stop_load();
+	// URL/Navegação
+	TINYCEF_API double tinycef_load_url(double browser_id, const char* url);
+	TINYCEF_API const char* tinycef_get_url(double browser_id);
+	TINYCEF_API const char* tinycef_get_title(double browser_id);
+	TINYCEF_API double tinycef_url_changed(double browser_id);
+	TINYCEF_API double tinycef_title_changed(double browser_id);
+	TINYCEF_API double tinycef_go_back(double browser_id);
+	TINYCEF_API double tinycef_go_forward(double browser_id);
+	TINYCEF_API double tinycef_can_go_back(double browser_id);
+	TINYCEF_API double tinycef_can_go_forward(double browser_id);
+	TINYCEF_API double tinycef_reload(double browser_id);
+	TINYCEF_API double tinycef_stop_load(double browser_id);
 
-    // Frame
-    TINYCEF_API double tinycef_set_target_buffer(void* dst);
-    TINYCEF_API double tinycef_copy_frame(double maxSize);
-    TINYCEF_API double tinycef_frame_ready();
-    TINYCEF_API double tinycef_do_message_loop_work();
+	// Frame
+	TINYCEF_API double tinycef_set_target_buffer(double browser_id, void* dst);
+	TINYCEF_API double tinycef_copy_frame(double browser_id, double maxSize);
+	TINYCEF_API double tinycef_frame_ready(double browser_id);
+	TINYCEF_API double tinycef_do_message_loop_work();
 
-    // Favicon
-    TINYCEF_API double tinycef_favicon_changed();
-    TINYCEF_API double tinycef_get_favicon_width_px();
-    TINYCEF_API double tinycef_get_favicon_height_px();
-    TINYCEF_API double tinycef_get_favicon_rgba_size();
-    TINYCEF_API double tinycef_copy_favicon_rgba(void* dst, double maxSize);
+	// Favicon
+	TINYCEF_API double tinycef_favicon_changed(double browser_id);
+	TINYCEF_API double tinycef_get_favicon_width_px(double browser_id);
+	TINYCEF_API double tinycef_get_favicon_height_px(double browser_id);
+	TINYCEF_API double tinycef_get_favicon_rgba_size(double browser_id);
+	TINYCEF_API double tinycef_copy_favicon_rgba(double browser_id, void* dst, double maxSize);
 
-    // Mouse
-    TINYCEF_API double tinycef_mouse_move(double x, double y);
-    TINYCEF_API double tinycef_mouse_down(double x, double y, double button);
-    TINYCEF_API double tinycef_mouse_up(double x, double y, double button);
-    TINYCEF_API double tinycef_mouse_wheel(double x, double y, double delta);
+	// Mouse
+	TINYCEF_API double tinycef_mouse_move(double browser_id, double x, double y);
+	TINYCEF_API double tinycef_mouse_down(double browser_id, double x, double y, double button);
+	TINYCEF_API double tinycef_mouse_up(double browser_id, double x, double y, double button);
+	TINYCEF_API double tinycef_mouse_wheel(double browser_id, double x, double y, double delta);
 
-    // Teclado
-    TINYCEF_API double tinycef_key_down(double key);
-    TINYCEF_API double tinycef_key_up(double key);
-    TINYCEF_API double tinycef_char(double code);
+	// Teclado
+	TINYCEF_API double tinycef_key_down(double browser_id, double key);
+	TINYCEF_API double tinycef_key_up(double browser_id, double key);
+	TINYCEF_API double tinycef_char(double browser_id, double code);
 }

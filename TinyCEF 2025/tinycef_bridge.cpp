@@ -1,100 +1,115 @@
+// tinycef_bridge.cpp - V2.0 PER-SLOT BRIDGE
 #include "tinycef_bridge.h"
 #include <string.h>
 #include <algorithm>
 
-static std::mutex g_mutex;
-
-// Double buffering para evitar race conditions + leak
-static std::vector<uint8_t> g_frame_back;  // CEF escreve aqui
-static std::vector<uint8_t> g_frame_front; // GM lê daqui
-
-static int g_w = 0;
-static int g_h = 0;
-static bool g_ready = false;
-
-// Contador de frames para detectar acúmulo
-static size_t g_total_frames = 0;
-static size_t g_last_cleanup_frame = 0;
-static const size_t CLEANUP_INTERVAL = 300; // A cada 300 frames (5 segundos a 60fps)
-
-void TinyCEFBridge_SetFrame(const uint8_t* src, int w, int h)
+struct FrameBridge
 {
-    std::lock_guard<std::mutex> lock(g_mutex);
+    std::vector<uint8_t> back;
+    std::vector<uint8_t> front;
+    int w = 0;
+    int h = 0;
+    bool ready = false;
+    std::mutex mutex;
+    size_t total_frames = 0;
+    size_t last_cleanup = 0;
+};
+
+static FrameBridge g_bridges[TINYCEF_MAX_BROWSERS];
+static const size_t CLEANUP_INTERVAL = 300;
+
+void TinyCEFBridge_InitAll()
+{
+    // Nao e possivel copiar FrameBridge (std::mutex).
+    // Ja foi zero-inicializado na declaracao static. Reset manual:
+    for (int i = 0; i < TINYCEF_MAX_BROWSERS; i++)
+    {
+        TinyCEFBridge_Cleanup(i);
+    }
+}
+
+void TinyCEFBridge_SetFrame(int slot_id, const uint8_t* src, int w, int h)
+{
+    if (slot_id < 0 || slot_id >= TINYCEF_MAX_BROWSERS) return;
+
+    FrameBridge& bridge = g_bridges[slot_id];
+    std::lock_guard<std::mutex> lock(bridge.mutex);
 
     size_t size = (size_t)w * h * 4;
 
-    g_total_frames++;
+    bridge.total_frames++;
 
-    // CORREÇÃO 1: Forçar limpeza periódica para evitar fragmentação
-    if (g_total_frames - g_last_cleanup_frame >= CLEANUP_INTERVAL)
+    // Limpeza periodica
+    if (bridge.total_frames - bridge.last_cleanup >= CLEANUP_INTERVAL)
     {
-        // Liberar memória não utilizada
-        g_frame_back.clear();
-        g_frame_back.shrink_to_fit();
-
-        g_frame_front.clear();
-        g_frame_front.shrink_to_fit();
-
-        g_last_cleanup_frame = g_total_frames;
+        bridge.back.clear();
+        bridge.back.shrink_to_fit();
+        bridge.front.clear();
+        bridge.front.shrink_to_fit();
+        bridge.last_cleanup = bridge.total_frames;
     }
 
-    // CORREÇÃO 2: Usar reserve + assign ao invés de resize + memcpy
-    // Isso evita crescimento desnecessário do vector
-    if (g_frame_back.capacity() < size)
+    if (bridge.back.capacity() < size)
     {
-        g_frame_back.reserve(size);
+        bridge.back.reserve(size);
     }
 
-    g_frame_back.assign(src, src + size);
+    bridge.back.assign(src, src + size);
+    std::swap(bridge.back, bridge.front);
 
-    // Swap buffers (double buffering)
-    std::swap(g_frame_back, g_frame_front);
-
-    g_w = w;
-    g_h = h;
-    g_ready = true;
+    bridge.w = w;
+    bridge.h = h;
+    bridge.ready = true;
 }
 
-int TinyCEFBridge_CopyFrame(uint8_t* dst, size_t maxSize)
+int TinyCEFBridge_CopyFrame(int slot_id, uint8_t* dst, size_t maxSize)
 {
-    std::lock_guard<std::mutex> lock(g_mutex);
+    if (slot_id < 0 || slot_id >= TINYCEF_MAX_BROWSERS) return 0;
 
-    // CORREÇÃO 3: Resetar ANTES de checar, para evitar leituras duplicadas
-    if (!g_ready)
-        return 0;
+    FrameBridge& bridge = g_bridges[slot_id];
+    std::lock_guard<std::mutex> lock(bridge.mutex);
 
-    g_ready = false; // Marcar como consumido IMEDIATAMENTE
+    if (!bridge.ready) return 0;
+    bridge.ready = false;
 
-    size_t required = (size_t)g_w * g_h * 4;
-    if (required > maxSize || required == 0)
-        return 0;
+    size_t required = (size_t)bridge.w * bridge.h * 4;
+    if (required > maxSize || required == 0) return 0;
 
-    // Copiar do buffer front (não está sendo escrito pelo CEF)
-    memcpy(dst, g_frame_front.data(), required);
-
+    memcpy(dst, bridge.front.data(), required);
     return 1;
 }
 
-int TinyCEFBridge_FrameReady()
+int TinyCEFBridge_FrameReady(int slot_id)
 {
-    std::lock_guard<std::mutex> lock(g_mutex);
-    return g_ready ? 1 : 0;
+    if (slot_id < 0 || slot_id >= TINYCEF_MAX_BROWSERS) return 0;
+
+    FrameBridge& bridge = g_bridges[slot_id];
+    std::lock_guard<std::mutex> lock(bridge.mutex);
+    return bridge.ready ? 1 : 0;
 }
 
-// NOVA FUNÇÃO: Forçar limpeza manual
-void TinyCEFBridge_Cleanup()
+void TinyCEFBridge_Cleanup(int slot_id)
 {
-    std::lock_guard<std::mutex> lock(g_mutex);
+    if (slot_id < 0 || slot_id >= TINYCEF_MAX_BROWSERS) return;
 
-    g_frame_back.clear();
-    g_frame_back.shrink_to_fit();
+    FrameBridge& bridge = g_bridges[slot_id];
+    std::lock_guard<std::mutex> lock(bridge.mutex);
 
-    g_frame_front.clear();
-    g_frame_front.shrink_to_fit();
+    bridge.back.clear();
+    bridge.back.shrink_to_fit();
+    bridge.front.clear();
+    bridge.front.shrink_to_fit();
+    bridge.w = 0;
+    bridge.h = 0;
+    bridge.ready = false;
+    bridge.total_frames = 0;
+    bridge.last_cleanup = 0;
+}
 
-    g_w = 0;
-    g_h = 0;
-    g_ready = false;
-    g_total_frames = 0;
-    g_last_cleanup_frame = 0;
+void TinyCEFBridge_CleanupAll()
+{
+    for (int i = 0; i < TINYCEF_MAX_BROWSERS; i++)
+    {
+        TinyCEFBridge_Cleanup(i);
+    }
 }
