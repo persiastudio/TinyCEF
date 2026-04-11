@@ -11,18 +11,18 @@ tinycef_tabs_init();
 
 event_user(0);
 
-// Criar primeira aba através do sistema
-var first_tab_index = tinycef_tabs_new("https://google.com.br", BsWidth, TCEFHgt, BmLayer[l], l);
+// Criar primeira aba atraves do sistema
+var first_tab_id = tinycef_tabs_new("https://google.com.br", BsWidth, TCEFHgt, BmLayer[l], l);
 
-if (first_tab_index >= 0)
+if (first_tab_id >= 0)
 {
-    // Carregar URL após um pequeno delay
-    var tab = global.browser_tabs[first_tab_index];
-    if (instance_exists(tab.instance))
+    // Encontrar a instancia correta pelo tab_id
+    var first_tab = global.browser_tabs[0]; // primeira aba = indice 0
+    if (first_tab != undefined && instance_exists(first_tab.instance))
     {
-        with (tab.instance)
+        with (first_tab.instance)
         {
-            alarm[0] = Frmrate/2; // Carregar primeira URL
+            alarm[0] = Frmrate/2;
         }
     }
 }
@@ -42,7 +42,7 @@ instance_create_layer(x + 60, y + 04, BmLayer[l + 1], obj_tinycef_right_arrow, {
 
 var W = sprite_width;
 
-// Bookmarks (826 → 56 px da direita)
+// Bookmarks
 instance_create_layer(
     x + (W - 56),
     y + 4,
@@ -51,7 +51,7 @@ instance_create_layer(
     { mylayer: l + 1 }
 );
 
-// Reload (854 → 28 px da direita)
+// Reload
 instance_create_layer(
     x + (W - 28),
     y + 4,
@@ -60,7 +60,7 @@ instance_create_layer(
     { mylayer: l + 1 }
 );
 
-// New tab (854 → 28 px da direita)
+// New tab
 instance_create_layer(
     x + (W - 28),
     y + 32,

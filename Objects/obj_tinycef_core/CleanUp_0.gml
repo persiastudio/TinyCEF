@@ -1,9 +1,10 @@
-show_debug_message("[GML] Destroy TinyCEF browser");
+show_debug_message("[GML] Cleanup TinyCEF browser slot: " + string(cef_browser_id));
 
-if (cef_initialized)
+if (cef_initialized && cef_browser_id >= 0)
 {
-    tinycef_close_browser();
+    tinycef_close_browser(cef_browser_id);
     cef_initialized = false;
+    cef_browser_id = -1;
 }
 
 if (buffer_exists(cef_buffer))
