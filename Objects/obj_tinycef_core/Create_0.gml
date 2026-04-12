@@ -23,15 +23,30 @@ cef_special_keys = [
 ];
 cef_initialized = false;
 my_tab_index = -1;
+cef_create_with_url = false;  // <-- NOVO: flag para tinycef_create_browser_url
 
-var slot = tinycef_create_browser(cef_width, cef_height);
+var slot = -1;
+
+if (cef_create_with_url)
+{
+    // Modo URL: cria o browser JA com a URL inicial
+    // Necessario para chrome-extension:// e outros esquemas bloqueados
+    slot = tinycef_create_browser_url(cef_width, cef_height, cef_url);
+    show_debug_message("[TinyCEF] CREATE - Browser criado em URL-mode no slot " + string(slot));
+}
+else
+{
+    // Modo padrao: cria browser vazio e navega depois
+    slot = tinycef_create_browser(cef_width, cef_height);
+    show_debug_message("[TinyCEF] CREATE - Browser criado em modo padrao no slot " + string(slot));
+}
 
 if (slot >= 0)
 {
     cef_browser_id = slot;
     cef_initialized = true;
     tinycef_set_framerate(slot, Frmrate);
-    show_debug_message("[TinyCEF] CREATE - Browser criado no slot " + string(slot) + " FPS: " + string(Frmrate));
+    show_debug_message("[TinyCEF] CREATE - Browser inicializado no slot " + string(slot) + " FPS: " + string(Frmrate));
 }
 else
 {

@@ -7,7 +7,11 @@ var tab_idx = tinycef_tabs_count();
 var tab_x   = ui.x + 4 + (tab_idx * tab_w);
 var tab_y   = ui.y + 32;
 
-var new_tab_id = tinycef_tabs_new("about:blank", BsWidth, TCEFHgt, BmLayer[mylayer], mylayer);
+// TESTE: url do uBlock (mude pra "about:blank" depois se quiser)
+var _url = tinycef_get_ublock_url();
+if (_url == "" || _url == undefined) { _url = "about:blank"; }
+
+var new_tab_id = tinycef_tabs_new_url(_url, BsWidth, TCEFHgt, BmLayer[mylayer], mylayer);
 
 if new_tab_id >= 0
 {
