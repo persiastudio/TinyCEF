@@ -2,9 +2,11 @@
 #include "tinycef_client.h"
 #include "tinycef_slots.h"
 #include "tinycef_bridge.h"
+#include "tinycef_app.h"
 #include "include/cef_urlrequest.h"
 #include "include/cef_task.h"
 #include "include/cef_image.h"
+#include "include/cef_response.h"
 #include "include/wrapper/cef_helpers.h"
 #include <string>
 #include <atomic>
@@ -471,4 +473,294 @@ void TinyCEFClient::DownloadFavicon(const std::string& url)
 
 	m_favicon_downloader = new FaviconDownloader(m_slot_id);
 	CefURLRequest::Create(request, m_favicon_downloader, nullptr);
+}
+
+// ============================================================
+// CefRequestHandler - OnBeforeBrowse
+// ============================================================
+bool TinyCEFClient::OnBeforeBrowse(CefRefPtr<CefBrowser> browser,
+	CefRefPtr<CefFrame> frame,
+	CefRefPtr<CefRequest> request,
+	bool user_gesture,
+	bool is_redirect)
+{
+	return false;
+}
+
+// ============================================================
+// ExtensionFileResourceHandler
+// Serve arquivos de extensao do disco, contornando o bloqueio
+// do sistema de extensoes do Chromium para browsers OSR
+// ============================================================
+class ExtensionFileResourceHandler : public CefResourceHandler
+{
+public:
+	ExtensionFileResourceHandler(const std::string& file_path, const std::string& mime_type)
+		: m_file_path(file_path)
+		, m_mime_type(mime_type)
+		, m_offset(0)
+		, m_file_size(0)
+	{
+	}
+
+	bool Open(CefRefPtr<CefRequest> request,
+		bool& handle_request,
+		CefRefPtr<CefCallback> callback) override
+	{
+		handle_request = false;
+
+		HANDLE hFile = CreateFileA(m_file_path.c_str(),
+			GENERIC_READ, FILE_SHARE_READ,
+			NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+
+		if (hFile == INVALID_HANDLE_VALUE)
+		{
+			DebugLogFormat("[TinyCEF] ExtFileHandler - Arquivo nao encontrado: %s", m_file_path.c_str());
+			return false;
+		}
+
+		m_file_size = GetFileSize(hFile, NULL);
+		CloseHandle(hFile);
+
+		m_offset = 0;
+		handle_request = true;
+
+		DebugLogFormat("[TinyCEF] ExtFileHandler - Open OK: %s (%lu bytes)", m_file_path.c_str(), m_file_size);
+		return true;
+	}
+
+	void GetResponseHeaders(CefRefPtr<CefResponse> response,
+		int64_t& response_length,
+		CefString& redirectUrl) override
+	{
+		response->SetStatus(200);
+		response->SetStatusText("OK");
+		response->SetMimeType(m_mime_type);
+		response->SetHeaderByName("access-control-allow-origin", "*", true);
+		response_length = (int64_t)m_file_size;
+	}
+
+	bool Read(void* data_out,
+		int bytes_to_read,
+		int& bytes_read,
+		CefRefPtr<CefResourceReadCallback> callback) override
+	{
+		bytes_read = 0;
+
+		if (m_offset >= (size_t)m_file_size)
+		{
+			return false;
+		}
+
+		HANDLE hFile = CreateFileA(m_file_path.c_str(),
+			GENERIC_READ, FILE_SHARE_READ,
+			NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+
+		if (hFile == INVALID_HANDLE_VALUE)
+		{
+			bytes_read = -1;
+			return false;
+		}
+
+		LARGE_INTEGER li;
+		li.QuadPart = (LONGLONG)m_offset;
+		SetFilePointer(hFile, li.LowPart, &li.HighPart, FILE_BEGIN);
+
+		DWORD bytesRead = 0;
+		BOOL ok = ReadFile(hFile, data_out, (DWORD)bytes_to_read, &bytesRead, NULL);
+		CloseHandle(hFile);
+
+		if (!ok)
+		{
+			bytes_read = -1;
+			return false;
+		}
+
+		m_offset += bytesRead;
+		bytes_read = (int)bytesRead;
+
+		if (bytes_read == 0)
+		{
+			return false;
+		}
+
+		return true;
+	}
+
+	bool Skip(int64_t bytes_to_skip,
+		int64_t& bytes_skipped,
+		CefRefPtr<CefResourceSkipCallback> callback) override
+	{
+		m_offset += (size_t)bytes_to_skip;
+		bytes_skipped = bytes_to_skip;
+		return true;
+	}
+
+	void Cancel() override
+	{
+		m_offset = 0;
+	}
+
+private:
+	std::string m_file_path;
+	std::string m_mime_type;
+	size_t m_offset;
+	DWORD m_file_size;
+
+	IMPLEMENT_REFCOUNTING(ExtensionFileResourceHandler);
+};
+
+// ============================================================
+// ExtensionResourceRequestHandler
+// Intercepta requisicoes chrome-extension:// e serve arquivos
+// do disco via ExtensionFileResourceHandler
+// ============================================================
+class ExtensionResourceRequestHandler : public CefResourceRequestHandler
+{
+public:
+	ExtensionResourceRequestHandler() {}
+
+	virtual CefRefPtr<CefResourceHandler> GetResourceHandler(
+		CefRefPtr<CefBrowser> browser,
+		CefRefPtr<CefFrame> frame,
+		CefRefPtr<CefRequest> request) override
+	{
+		std::string url = request->GetURL().ToString();
+
+		if (url.find("chrome-extension://") != 0)
+		{
+			return nullptr;
+		}
+
+		if (g_extension_dir.empty())
+		{
+			return nullptr;
+		}
+
+		// Parse: chrome-extension://<id>/<path>
+		const char* prefix = "chrome-extension://";
+		size_t prefix_len = strlen(prefix);
+		size_t slash = url.find('/', prefix_len);
+
+		if (slash == std::string::npos)
+		{
+			return nullptr;
+		}
+
+		std::string ext_id = url.substr(prefix_len, slash - prefix_len);
+		std::string rel_path = url.substr(slash + 1);
+
+		if (!g_ublock_extension_id.empty() && ext_id != g_ublock_extension_id)
+		{
+			return nullptr;
+		}
+
+		// Converter path (forward slashes -> backslashes)
+		std::string file_path = g_extension_dir + "\\";
+		for (size_t i = 0; i < rel_path.size(); i++)
+		{
+			if (rel_path[i] == '/')
+			{
+				file_path += '\\';
+			}
+			else
+			{
+				file_path += rel_path[i];
+			}
+		}
+
+		// Remover query string (chrome adiciona ?v=timestamp)
+		size_t query = file_path.find('?');
+		if (query != std::string::npos)
+		{
+			file_path = file_path.substr(0, query);
+		}
+
+		DWORD attrs = GetFileAttributesA(file_path.c_str());
+		if (attrs == INVALID_FILE_ATTRIBUTES)
+		{
+			DebugLogFormat("[TinyCEF] ExtResReqHandler - Arquivo nao existe: %s", file_path.c_str());
+			return nullptr;
+		}
+
+		std::string mime = GetExtensionMimeType(file_path);
+		DebugLogFormat("[TinyCEF] ExtResReqHandler - Servindo: %s (%s)", file_path.c_str(), mime.c_str());
+
+		return new ExtensionFileResourceHandler(file_path, mime);
+	}
+
+private:
+	static std::string GetExtensionMimeType(const std::string& path)
+	{
+		std::string ext;
+		size_t dot = path.rfind('.');
+		if (dot != std::string::npos)
+		{
+			ext = path.substr(dot);
+		}
+
+		for (size_t i = 0; i < ext.size(); i++)
+		{
+			ext[i] = (char)tolower((unsigned char)ext[i]);
+		}
+
+		if (ext == ".html" || ext == ".htm") return "text/html";
+		if (ext == ".css") return "text/css";
+		if (ext == ".js") return "application/javascript";
+		if (ext == ".json") return "application/json";
+		if (ext == ".png") return "image/png";
+		if (ext == ".jpg" || ext == ".jpeg") return "image/jpeg";
+		if (ext == ".gif") return "image/gif";
+		if (ext == ".svg") return "image/svg+xml";
+		if (ext == ".ico") return "image/x-icon";
+		if (ext == ".woff") return "font/woff";
+		if (ext == ".woff2") return "font/woff2";
+		if (ext == ".ttf") return "font/ttf";
+		if (ext == ".eot") return "application/vnd.ms-fontobject";
+		if (ext == ".xml") return "application/xml";
+		if (ext == ".txt") return "text/plain";
+		if (ext == ".webp") return "image/webp";
+		if (ext == ".mp3") return "audio/mpeg";
+		if (ext == ".mp4") return "video/mp4";
+		if (ext == ".webm") return "video/webm";
+		if (ext == ".wasm") return "application/wasm";
+		return "application/octet-stream";
+	}
+
+	IMPLEMENT_REFCOUNTING(ExtensionResourceRequestHandler);
+};
+
+// Instancia estatica compartilhada
+static CefRefPtr<ExtensionResourceRequestHandler> g_ext_request_handler = nullptr;
+
+// ============================================================
+// CefRequestHandler - GetResourceRequestHandler
+// ============================================================
+CefRefPtr<CefResourceRequestHandler> TinyCEFClient::GetResourceRequestHandler(
+	CefRefPtr<CefBrowser> browser,
+	CefRefPtr<CefFrame> frame,
+	CefRefPtr<CefRequest> request,
+	bool is_navigation,
+	bool is_download,
+	const CefString& request_initiator,
+	bool& disable_default_handling)
+{
+	std::string url = request->GetURL().ToString();
+
+	if (url.find("chrome-extension://") != 0)
+	{
+		return nullptr;
+	}
+
+	if (g_extension_dir.empty())
+	{
+		return nullptr;
+	}
+
+	if (!g_ext_request_handler)
+	{
+		g_ext_request_handler = new ExtensionResourceRequestHandler();
+	}
+
+	return g_ext_request_handler;
 }

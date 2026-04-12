@@ -1,5 +1,4 @@
-﻿// tinycef_app.cpp - V2.0 MULTI-BROWSER (sem CefExtensionHandler - CEF 145)
-// V2.1 - Adicionado suporte a key.json para ID correto de extensao (a-p mapping)
+﻿// tinycef_app.cpp
 #include "tinycef_app.h"
 #include "include/cef_command_line.h"
 #include "include/cef_v8.h"
@@ -22,7 +21,8 @@
 // Globals compartilhados
 // ═══════════════════════════════════════════════════════════════
 std::string g_ublock_extension_id = "";
-std::string g_ublock_extension_id_source = ""; // "key.json", "sha256", "preferences", "scan", "manual"
+std::string g_ublock_extension_id_source = "";
+std::string g_extension_dir = "";
 
 // ═══════════════════════════════════════════════════════════════
 // Helpers de logging (single-line)
@@ -839,112 +839,122 @@ void TinyCEFApp::OnBeforeCommandLineProcessing(
         LogDebugFormat("[TinyCEF] user-data-dir: %s", userDataDir.c_str());
     }
 
-    // ============================================================
-    // EXTENSION SETUP - COPIA PARA LOCALAPPDATA
-    // ============================================================
-    std::string dll_dir = GetTinyCEFDirectory();
-    std::string extension_source = dll_dir + "\\extensions\\ublock";
-    std::string appdata = GetLocalAppDataPath();
-    std::string extension_dest = appdata + "\\TinyBox_OS\\TinyCEF\\extensions\\ublock";
+    // Detectar se somos o processo principal do browser
+    std::string procType = process_type.ToString();
+    bool is_browser_process = procType.empty();
 
-    LogDebugFormat("[TinyCEF] Source extension: %s", extension_source.c_str());
-    LogDebugFormat("[TinyCEF] Dest extension: %s", extension_dest.c_str());
-
-    DWORD attrs = GetFileAttributesA(extension_source.c_str());
-    if (attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY))
+    // ============================================================
+    // EXTENSION SETUP - COPIA PARA LOCALAPPDATA (so no processo browser)
+    // ============================================================
+    if (is_browser_process)
     {
-        std::string manifest_dest = extension_dest + "\\manifest.json";
-        DWORD manifest_attrs = GetFileAttributesA(manifest_dest.c_str());
+        std::string dll_dir = GetTinyCEFDirectory();
+        std::string extension_source = dll_dir + "\\extensions\\ublock";
+        std::string appdata = GetLocalAppDataPath();
+        std::string extension_dest = appdata + "\\TinyBox_OS\\TinyCEF\\extensions\\ublock";
 
-        if (manifest_attrs == INVALID_FILE_ATTRIBUTES)
+        LogDebugFormat("[TinyCEF] Source extension: %s", extension_source.c_str());
+        LogDebugFormat("[TinyCEF] Dest extension: %s", extension_dest.c_str());
+
+        DWORD attrs = GetFileAttributesA(extension_source.c_str());
+        if (attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY))
         {
-            LogDebug("[TinyCEF] Copying extension to LocalAppData...");
+            std::string manifest_dest = extension_dest + "\\manifest.json";
+            DWORD manifest_attrs = GetFileAttributesA(manifest_dest.c_str());
 
-            std::string dest_parent = appdata + "\\TinyBox_OS\\TinyCEF\\extensions";
-            CreateDirectoryA((appdata + "\\TinyBox_OS").c_str(), nullptr);
-            CreateDirectoryA((appdata + "\\TinyBox_OS\\TinyCEF").c_str(), nullptr);
-            CreateDirectoryA(dest_parent.c_str(), nullptr);
-
-            if (CopyDirectoryRecursive(extension_source, extension_dest))
+            if (manifest_attrs == INVALID_FILE_ATTRIBUTES)
             {
-                LogDebug("[TinyCEF] Extension copied successfully");
-            }
-            else
-            {
-                LogDebug("[TinyCEF] WARNING: Failed to copy extension");
-            }
-        }
-        else
-        {
-            LogDebug("[TinyCEF] Extension already exists in LocalAppData");
-        }
+                LogDebug("[TinyCEF] Copying extension to LocalAppData...");
 
-        manifest_attrs = GetFileAttributesA(manifest_dest.c_str());
-        if (manifest_attrs != INVALID_FILE_ATTRIBUTES)
-        {
-            command_line->AppendSwitchWithValue("load-extension", extension_dest);
-            command_line->AppendSwitchWithValue("disable-extensions-except", extension_dest);
+                std::string dest_parent = appdata + "\\TinyBox_OS\\TinyCEF\\extensions";
+                CreateDirectoryA((appdata + "\\TinyBox_OS").c_str(), nullptr);
+                CreateDirectoryA((appdata + "\\TinyBox_OS\\TinyCEF").c_str(), nullptr);
+                CreateDirectoryA(dest_parent.c_str(), nullptr);
 
-            // ============================================================
-            // COMPUTAR ID DA EXTENSAO
-            // PRIORIDADE: key.json (chave publica) > path SHA-256
-            // ============================================================
-            bool idFound = false;
-
-            // Tentar key.json primeiro (Chrome Web Store extensions)
-            std::string publicKey = ReadExtensionPublicKey(extension_dest);
-            if (!publicKey.empty())
-            {
-                std::string keyId = ComputeExtensionIDFromPublicKey(publicKey);
-                if (!keyId.empty())
+                if (CopyDirectoryRecursive(extension_source, extension_dest))
                 {
-                    g_ublock_extension_id = keyId;
-                    g_ublock_extension_id_source = "key.json";
-                    LogDebugFormat("[TinyCEF] uBlock ID (key.json/public key): %s", keyId.c_str());
-                    LogDebugFormat("[TinyCEF] uBlock options: chrome-extension://%s/options.html", keyId.c_str());
-                    idFound = true;
+                    LogDebug("[TinyCEF] Extension copied successfully");
                 }
                 else
                 {
-                    LogDebug("[TinyCEF] WARNING: key.json found but ID computation failed");
+                    LogDebug("[TinyCEF] WARNING: Failed to copy extension");
                 }
             }
             else
             {
-                LogDebug("[TinyCEF] key.json nao encontrado, usando path SHA-256");
+                LogDebug("[TinyCEF] Extension already exists in LocalAppData");
             }
 
-            // Fallback: SHA-256 do path
-            if (!idFound)
+            manifest_attrs = GetFileAttributesA(manifest_dest.c_str());
+            if (manifest_attrs != INVALID_FILE_ATTRIBUTES)
             {
-                std::string pathId = ComputeExtensionID(extension_dest);
-                if (!pathId.empty())
-                {
-                    g_ublock_extension_id = pathId;
-                    g_ublock_extension_id_source = "sha256";
-                    LogDebugFormat("[TinyCEF] uBlock ID (path SHA-256): %s", pathId.c_str());
-                    LogDebugFormat("[TinyCEF] uBlock options: chrome-extension://%s/options.html", pathId.c_str());
-                }
-            }
+                command_line->AppendSwitchWithValue("load-extension", extension_dest);
+                command_line->AppendSwitchWithValue("disable-extensions-except", extension_dest);
 
-            LogDebugFormat("[TinyCEF] Loading extension from: %s", extension_dest.c_str());
-            LogDebug("[TinyCEF] Extension loaded successfully");
+                g_extension_dir = extension_dest;
+
+                // ============================================================
+                // COMPUTAR ID DA EXTENSAO
+                // PRIORIDADE: key.json (chave publica) > path SHA-256
+                // ============================================================
+                bool idFound = false;
+
+                // Tentar key.json primeiro (Chrome Web Store extensions)
+                std::string publicKey = ReadExtensionPublicKey(extension_dest);
+                if (!publicKey.empty())
+                {
+                    std::string keyId = ComputeExtensionIDFromPublicKey(publicKey);
+                    if (!keyId.empty())
+                    {
+                        g_ublock_extension_id = keyId;
+                        g_ublock_extension_id_source = "key.json";
+                        LogDebugFormat("[TinyCEF] uBlock ID (key.json/public key): %s", keyId.c_str());
+                        LogDebugFormat("[TinyCEF] uBlock options: chrome-extension://%s/options.html", keyId.c_str());
+                        idFound = true;
+                    }
+                    else
+                    {
+                        LogDebug("[TinyCEF] WARNING: key.json found but ID computation failed");
+                    }
+                }
+                else
+                {
+                    LogDebug("[TinyCEF] key.json nao encontrado, usando path SHA-256");
+                }
+
+                // Fallback: SHA-256 do path
+                if (!idFound)
+                {
+                    std::string pathId = ComputeExtensionID(extension_dest);
+                    if (!pathId.empty())
+                    {
+                        g_ublock_extension_id = pathId;
+                        g_ublock_extension_id_source = "sha256";
+                        LogDebugFormat("[TinyCEF] uBlock ID (path SHA-256): %s", pathId.c_str());
+                        LogDebugFormat("[TinyCEF] uBlock options: chrome-extension://%s/options.html", pathId.c_str());
+                    }
+                }
+
+                LogDebugFormat("[TinyCEF] Loading extension from: %s", extension_dest.c_str());
+                LogDebug("[TinyCEF] Extension loaded successfully");
+            }
+            else
+            {
+                LogDebug("[TinyCEF] WARNING: Extension not found after copy");
+            }
         }
         else
         {
-            LogDebug("[TinyCEF] WARNING: Extension not found after copy");
+            LogDebug("[TinyCEF] WARNING: Source extension directory not found");
         }
-    }
-    else
-    {
-        LogDebug("[TinyCEF] WARNING: Source extension directory not found");
-    }
+    } // is_browser_process
 
     command_line->AppendSwitch("no-sandbox");
     command_line->AppendSwitch("extensions-on-chrome-urls");
     command_line->AppendSwitch("disable-web-security");
     command_line->AppendSwitch("allow-running-insecure-content");
     command_line->AppendSwitch("disable-extensions-http-throttling");
+    command_line->AppendSwitch("allow-file-access-from-files");
 
     // FLAGS PARA EXTENSOES
     command_line->AppendSwitch("allow-chrome-scheme");
