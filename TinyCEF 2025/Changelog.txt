@@ -1,7 +1,16 @@
 [ - Changelog - ] Date/Hour format: DD/MM/YYYY 24H (GMT -3)
-*C++ code 100% made by Claude Sonnet 4.5 -> 4.6, GPT-5.2 and Gemini 3*
+*C++ code 100% made by Claude Sonnet 4.5 -> 4.6, 
+GPT-5.2, Gemini 3 (Until 1.16.1) and Z.AI (V2.00+)*
 
-Current version: TinyCEF V1.16.1 Stable [CEF 145.0.27]
+Current version: TinyCEF V2.01.4 Beta [CEF 145.0.27]
+
+TinyCEF V2.01.4 [CEF 145.0.27] - 12/04/2026 02:15
+-New uBlock URL get and open method, i think we're getting there
+
+TinyCEF V2.00.0 [CEF 145.0.27] - 11/04/2026 09:34
+-HUGE refactor needed, because the older TinyCEF structure
+limited the Browser creation, making multi-tab impossible;
+-New attempt at making uBlock page work.
 
 TinyCEF V1.16.1 [CEF 145.0.27] - 17/03/2026 14:11
 -TinyCEF-SP proccess now opens in Above Normal priority;
