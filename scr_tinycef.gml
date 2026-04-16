@@ -1,11 +1,6 @@
-// ============================================================
-// TinyCEF GML Bindings - V2.0 MULTI-BROWSER
-// ============================================================
-
-//DLL e Runtime
 function tinycef_start_dll()
 {
-        show_debug_message("[TinyCEF DLL - V2.01.4 | CEF 145.0.27]");
+        show_debug_message("[TinyCEF V2.01.6 | CEF 145.0.27]");
         show_debug_message("[TinyCEF DLL] Starting TinyCEF DLL...");
 
         #macro DLL "TinyCEF.dll"
@@ -529,42 +524,46 @@ function tinycef_tabs_new(url, width, height, _layer, handle)
 
 function tinycef_tabs_new_url(url, width, height, _layer, handle)
 {
-        if (array_length(global.browser_tabs) >= global.browser_max_tabs)
-        {
-                show_debug_message("[TinyCEF Tab Handler] ERRO: Limite atingido!");
-                return -1;
-        }
+    if (array_length(global.browser_tabs) >= global.browser_max_tabs)
+    {
+        show_debug_message("[TinyCEF Tab Handler] ERRO: Limite atingido!");
+        return -1;
+    }
 
-        var tab_id = global.browser_next_tab_id++;
+    var tab_id = global.browser_next_tab_id++;
 
-        show_debug_message("[TinyCEF Tab Handler] Criando aba (URL-mode) id=" + string(tab_id) + ": " + url);
+    show_debug_message("[TinyCEF Tab Handler] Criando aba (URL-mode) id=" + string(tab_id) + ": " + url);
 
-        var browser_inst = instance_create_layer(BsmLeft, TCEFSpY, _layer, obj_tinycef_core, {l: handle});
-        with (browser_inst)
-        {
-                cef_url             = url;
-                cef_create_with_url = true; // flag: usar tinycef_create_browser_url
-                visible             = false;
-                my_tab_index        = tab_id;
-        }
+    // Passar URL via struct - GameMaker injeta essas variaveis ANTES do Create Event
+    var browser_inst = instance_create_layer(BsmLeft, TCEFSpY, _layer, obj_tinycef_core,
+    {
+        l: handle,
+        _cef_start_url: url
+    });
 
-        var idx = array_length(global.browser_tabs);
-        array_push(global.browser_tabs,
-        {
-                id:       tab_id,
-                instance: browser_inst,
-                url:      url,
-                title:    "Nova Guia",
-                loading:  true,
-        });
+    with (browser_inst)
+    {
+        visible      = false;
+        my_tab_index = tab_id;
+    }
 
-        if (global.browser_active_index == -1)
-        {
-                tinycef_tabs_switch(idx);
-        }
+    var idx = array_length(global.browser_tabs);
+    array_push(global.browser_tabs,
+    {
+        id:       tab_id,
+        instance: browser_inst,
+        url:      url,
+        title:    "Nova Guia",
+        loading:  true,
+    });
 
-        show_debug_message("[TinyCEF Tab Handler] Aba (URL-mode) criada indice=" + string(idx) + " id=" + string(tab_id));
-        return tab_id;
+    if (global.browser_active_index == -1)
+    {
+        tinycef_tabs_switch(idx);
+    }
+
+    show_debug_message("[TinyCEF Tab Handler] Aba (URL-mode) criada indice=" + string(idx) + " id=" + string(tab_id));
+    return tab_id;
 }
 
 function tinycef_tabs_switch(index)
