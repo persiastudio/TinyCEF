@@ -513,6 +513,10 @@ function tinycef_tabs_new(url, width, height, _layer, handle)
                 loading:  true,
         });
 
+        // Garantir que os arrays de favicon cresçam junto
+        array_push(global.browser_favicon_surface, -1);
+        array_push(global.browser_favicon_valid, false);
+
         if (global.browser_active_index == -1)
         {
                 tinycef_tabs_switch(idx);
@@ -556,6 +560,10 @@ function tinycef_tabs_new_url(url, width, height, _layer, handle)
         title:    "Nova Guia",
         loading:  true,
     });
+
+    // Garantir que os arrays de favicon cresçam junto
+    array_push(global.browser_favicon_surface, -1);
+    array_push(global.browser_favicon_valid, false);
 
     if (global.browser_active_index == -1)
     {
@@ -652,7 +660,38 @@ function tinycef_tabs_close(tab_id)
         }
 
         tinycef_tabs_switch(global.browser_active_index);
+
+        // Reposicionar os botoes de tab restantes
+        tinycef_tabs_reposition_buttons();
+
         return true;
+}
+
+// ============================================================
+// Reposicionar botoes de tab (usado ao fechar uma tab)
+// ============================================================
+function tinycef_tabs_reposition_buttons()
+{
+        var ui    = obj_tinycef_ui;
+        var tab_w = floor(162 * ui.image_xscale);
+        var base_x = ui.x + 4;
+        var base_y = ui.y + 32;
+
+        with (obj_tinycef_tab)
+        {
+                // Encontrar o indice desta tab no array
+                var pos = -1;
+                for (var i = 0; i < array_length(global.browser_tabs); i++)
+                {
+                        if (global.browser_tabs[i].id == tab_number) { pos = i; break; }
+                }
+                // Se nao encontrou (tab destruida), destroi o botao
+                if (pos < 0) { instance_destroy(); continue; }
+
+                // Mover para a posicao correta
+                x = base_x + (pos * tab_w);
+                y = base_y;
+        }
 }
 
 function tinycef_tabs_get_active()

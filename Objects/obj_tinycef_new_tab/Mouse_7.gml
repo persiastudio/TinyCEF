@@ -11,6 +11,6 @@ var new_tab_id = tinycef_tabs_new_url("about:blank", BsWidth, TCEFHgt, BmLayer[m
 
 if new_tab_id >= 0
 {
-    instance_create_layer(tab_x, tab_y, BmLayer[mylayer], obj_tinycef_tab, {tab_number: (tinycef_tabs_count() - 1), mylayer: mylayer});
+    instance_create_layer(tab_x, tab_y, BmLayer[mylayer], obj_tinycef_tab, {tab_number: new_tab_id, mylayer: mylayer});
     tinycef_tabs_switch_by_id(new_tab_id);
 }
