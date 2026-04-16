@@ -31,40 +31,11 @@ else
     show_debug_message("[UI CREATE] ERRO ao criar primeira aba");
 }
 
-// ═════════════════════════════════════════════════════════════
-// Criar elementos da UI
-// ═════════════════════════════════════════════════════════════
-
-instance_create_layer(x + 04, y + 32, BmLayer[l + 1], obj_tinycef_tab, {tab_number:0, mylayer:l + 1});
-instance_create_layer(x + 04, y + 04, BmLayer[l + 1], obj_tinycef_left_arrow, {mylayer:l + 1});
-instance_create_layer(x + 32, y + 04, BmLayer[l + 1], obj_tinycef_homepage, {mylayer:l + 1});
-instance_create_layer(x + 60, y + 04, BmLayer[l + 1], obj_tinycef_right_arrow, {mylayer:l + 1});
-
 var W = sprite_width;
-
-// Bookmarks
-instance_create_layer(
-    x + (W - 56),
-    y + 4,
-    BmLayer[l + 1],
-    obj_tinycef_bookmarks,
-    { mylayer: l + 1 }
-);
-
-// Reload
-instance_create_layer(
-    x + (W - 28),
-    y + 4,
-    BmLayer[l + 1],
-    obj_tinycef_reload,
-    { mylayer: l + 1 }
-);
-
-// New tab
-instance_create_layer(
-    x + (W - 28),
-    y + 32,
-    BmLayer[l + 1],
-    obj_tinycef_new_tab,
-    { mylayer: l + 1 }
-);
+instance_create_layer(x + 04	  , y + 32, BmLayer[l + 1], obj_tinycef_tab		   , {tab_number:0, mylayer:l + 1});
+instance_create_layer(x + 04	  , y + 04, BmLayer[l + 1], obj_tinycef_left_arrow , {mylayer: l + 1}			  );
+instance_create_layer(x + 32	  , y + 04, BmLayer[l + 1], obj_tinycef_reload	   , {mylayer: l + 1}			  );
+instance_create_layer(x + 60	  , y + 04, BmLayer[l + 1], obj_tinycef_right_arrow, {mylayer: l + 1}			  );
+instance_create_layer(x + (W - 56), y + 04, BmLayer[l + 1], obj_tinycef_bookmarks  , {mylayer: l + 1}			  );
+instance_create_layer(x + (W - 28), y + 04, BmLayer[l + 1], obj_tinycef_homepage   , {mylayer: l + 1}			  );
+instance_create_layer(x + (W - 28), y + 32, BmLayer[l + 1], obj_tinycef_new_tab    , {mylayer: l + 1}			  );

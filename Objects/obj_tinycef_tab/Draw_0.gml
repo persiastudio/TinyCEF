@@ -6,7 +6,7 @@ for (var i = 0; i < array_length(global.browser_tabs); i++)
 }
 if (tab_data == undefined) { exit; }
 
-krnl_ATCS(id, 1, sel);
+krnl_render(id, 1, sel);
 draw_set_font(fnt_carlito_11);
 draw_set_color(ThmText);
 var tab_w      = 162 * image_xscale;

@@ -1,3 +1,4 @@
+// Create_0.gml - obj_tinycef_core
 show_debug_message("[TinyCEF] CREATE - TinyCEF Browser iniciando...");
 cef_width  = BsWidth;
 cef_height = TCEFHgt;
@@ -23,14 +24,21 @@ cef_special_keys = [
 ];
 cef_initialized = false;
 my_tab_index = -1;
-cef_create_with_url = false;  // <-- NOVO: flag para tinycef_create_browser_url
+cef_skip_homepage = false;  // NOVO: pular Alarm 0 homepage
+
+// Receber parametros passados via instance_create_layer struct
+// GameMaker injeta variaveis do struct ANTES do Create Event rodar
+if (variable_instance_exists(id, "_cef_start_url"))
+{
+    cef_url = _cef_start_url;
+    cef_skip_homepage = true;  // nao carregar homepage depois
+}
 
 var slot = -1;
 
-if (cef_create_with_url)
+if (cef_skip_homepage && cef_url != "about:blank" && cef_url != "")
 {
     // Modo URL: cria o browser JA com a URL inicial
-    // Necessario para chrome-extension:// e outros esquemas bloqueados
     slot = tinycef_create_browser_url(cef_width, cef_height, cef_url);
     show_debug_message("[TinyCEF] CREATE - Browser criado em URL-mode no slot " + string(slot));
 }
