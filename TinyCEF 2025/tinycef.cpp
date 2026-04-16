@@ -12,20 +12,16 @@
 #include <functional>
 #include <mutex>
 #include <shlobj.h>
-
 #include "tinycef.h"
 #include "tinycef_slots.h"
 #include "tinycef_app.h"
-
-// Global do tinycef_app.cpp
-extern std::string g_ublock_extension_id;
-extern std::string g_ublock_extension_id_source;
 #include "tinycef_client.h"
 #include "tinycef_bridge.h"
 #include "include/cef_app.h"
 #include "include/cef_browser.h"
 #include "include/cef_command_line.h"
 #include "include/cef_task.h"
+#include "include/cef_request_context.h"
 
 static void DebugLog(const char* message)
 {
@@ -66,6 +62,8 @@ std::atomic<bool> g_lmb_down(false);
 static std::string g_dll_dir;
 static std::string g_locale = "pt-BR";
 static std::string g_user_data_path;
+extern std::string g_ublock_extension_id;
+extern std::string g_ublock_extension_id_source;
 
 // Slot array
 BrowserSlot g_slots[TINYCEF_MAX_BROWSERS];
@@ -105,12 +103,12 @@ extern "C"
     {
         if (g_cef_initialized)
         {
-            DebugLog("[TinyCEF] tinycef_set_locale - ERRO: CEF ja inicializado!");
+            DebugLog("[TinyCEF] tinycef_set_locale - ERRO: CEF já inicializado!");
             return 0.0;
         }
         if (!locale || strlen(locale) == 0)
         {
-            DebugLog("[TinyCEF] tinycef_set_locale - ERRO: Locale invalido");
+            DebugLog("[TinyCEF] tinycef_set_locale - ERRO: Locale inválido");
             return 0.0;
         }
         g_locale = locale;
@@ -124,7 +122,7 @@ extern "C"
 
         if (g_cef_initialized)
         {
-            DebugLog("[TinyCEF] tinycef_init - CEF ja inicializado");
+            DebugLog("[TinyCEF] tinycef_init - CEF já inicializado!");
             return 1.0;
         }
 
@@ -144,7 +142,7 @@ extern "C"
                 GetModuleFileNameA(hModule, dllPath, MAX_PATH);
             else
             {
-                DebugLog("[TinyCEF] tinycef_init - ERRO: DLL nao encontrada!");
+                DebugLog("[TinyCEF] tinycef_init - ERRO: DLL não encontrada!");
                 return 0.0;
             }
         }
@@ -158,7 +156,7 @@ extern "C"
         DWORD attrs = GetFileAttributesA(subprocPath.c_str());
         if (attrs == INVALID_FILE_ATTRIBUTES)
         {
-            DebugLog("[TinyCEF] tinycef_init - ERRO: TinyCEF-SP.exe nao encontrado!");
+            DebugLog("[TinyCEF] tinycef_init - ERRO: TinyCEF-SP.exe não encontrado!");
             return 0.0;
         }
 
@@ -174,7 +172,7 @@ extern "C"
         std::string appdata = GetLocalAppDataPath();
         if (appdata.empty())
         {
-            DebugLog("[TinyCEF] tinycef_init - ERRO: Nao foi possivel obter LocalAppData.");
+            DebugLog("[TinyCEF] tinycef_init - ERRO: Não foi possivel obter LocalAppData.");
             return 0.0;
         }
 
@@ -220,14 +218,12 @@ extern "C"
 
         if (!g_cef_initialized)
         {
-            DebugLog("[TinyCEF] tinycef_create_browser - ERRO: CEF nao inicializado!");
+            DebugLog("[TinyCEF] tinycef_create_browser - ERRO: CEF não inicializado!");
             return -1.0;
         }
 
-        // URL inicial (default: about:blank)
         std::string initialUrl = (start_url && strlen(start_url) > 0) ? start_url : "about:blank";
 
-        // Encontrar slot livre
         int slot = -1;
         for (int i = 0; i < TINYCEF_MAX_BROWSERS; i++)
         {
@@ -247,7 +243,6 @@ extern "C"
         int w = static_cast<int>(width);
         int h = static_cast<int>(height);
 
-        // Inicializar slot
         g_slots[slot].active = true;
         g_slots[slot].created = false;
         g_slots[slot].width = w;
@@ -268,15 +263,15 @@ extern "C"
             g_slots[slot].favicon_changed = false;
         }
 
-        // Criar browser na UI thread (assincrono)
-        // IMPORTANTE: Se a URL inicial for chrome-extension://, o CEF cria
-        // o browser como "extension host" (app view). Navegar um browser
-        // existente (criado com about:blank) para chrome-extension:// NAO
-        // funciona - da ERR_BLOCKED_BY_CLIENT. A URL de extensao DEVE ser
-        // passada na criacao do browser.
-        bool posted = PostToUI([slot, w, h, initialUrl]()
+        // Determinar se precisa do contexto global (necessário para chrome-extension://)
+        // URLs de extensão requerem o mesmo contexto onde a extensão foi carregada.
+        // nullptr cria um contexto isolado que não enxerga extensões carregadas via --load-extension.
+        bool needsGlobalContext = (initialUrl.find("chrome-extension://") == 0);
+
+        bool posted = PostToUI([slot, w, h, initialUrl, needsGlobalContext]()
             {
-                DebugLogFormat("[TinyCEF] Criando browser no slot %d (%dx%d) URL: %s", slot, w, h, initialUrl.c_str());
+                DebugLogFormat("[TinyCEF] Criando browser no slot %d (%dx%d) URL: %s (globalCtx: %s)",
+                    slot, w, h, initialUrl.c_str(), needsGlobalContext ? "sim" : "não");
 
                 g_slots[slot].client = new TinyCEFClient(w, h, slot);
 
@@ -286,8 +281,18 @@ extern "C"
                 CefBrowserSettings browser_settings;
                 browser_settings.windowless_frame_rate = 1000;
 
+                CefRefPtr<CefRequestContext> ctx = needsGlobalContext
+                    ? TinyCEF_GetExtensionContext()
+                    : nullptr;
+
+                if (needsGlobalContext && !ctx)
+                {
+                    DebugLog("[TinyCEF] AVISO: contexto de extensão não disponivel ainda, usando global como fallback");
+                    ctx = CefRequestContext::GetGlobalContext();
+                }
+
                 CefBrowserHost::CreateBrowser(window_info, g_slots[slot].client, initialUrl,
-                    browser_settings, nullptr, nullptr);
+                    browser_settings, nullptr, ctx);
             });
 
         if (!posted)
@@ -306,7 +311,7 @@ extern "C"
         int slot = static_cast<int>(browser_id);
         if (!SlotValid(slot))
         {
-            DebugLog("[TinyCEF] tinycef_close_browser - Slot invalido");
+            DebugLog("[TinyCEF] tinycef_close_browser - Slot inválido");
             return 1.0;
         }
 
@@ -360,7 +365,7 @@ extern "C"
                 if (host)
                 {
                     host->SetWindowlessFrameRate(target_fps);
-                    DebugLogFormat("[TinyCEF] tinycef_set_framerate - Slot %d FPS: %d", slot, target_fps);
+                    DebugLogFormat("[TinyCEF] Framerate definido no Slot %d FPS: %d", slot, target_fps);
                 }
             }) ? 1.0 : 0.0;
     }
@@ -368,17 +373,17 @@ extern "C"
     TINYCEF_API double tinycef_load_url(double browser_id, const char* url)
     {
         int slot = static_cast<int>(browser_id);
-        DebugLogFormat("[TinyCEF] tinycef_load_url - Slot %d URL: %s", slot, url ? url : "(null)");
+        DebugLogFormat("[TinyCEF] Carregando URL %d no Slot %s", slot, url ? url : "(null)");
 
         if (!SlotValid(slot) || !g_slots[slot].created.load())
         {
-            DebugLogFormat("[TinyCEF] tinycef_load_url - Slot %d invalido ou nao criado", slot);
+            DebugLogFormat("[TinyCEF] tinycef_load_url - Slot %d inválido ou não criado", slot);
             return 0.0;
         }
 
         if (!url || strlen(url) == 0)
         {
-            DebugLog("[TinyCEF] tinycef_load_url - ERRO: URL invalida");
+            DebugLog("[TinyCEF] tinycef_load_url - ERRO: URL inválida");
             return 0.0;
         }
 
@@ -875,8 +880,6 @@ extern "C"
     {
         static thread_local std::string url;
 
-        // Lazy detection: se o ID ainda nao foi encontrado, tentar de novo
-        // O Preferences JSON pode demorar a ser criado pelo CEF
         if (g_ublock_extension_id.empty())
         {
             DebugLog("[TinyCEF] tinycef_get_ublock_url - ID vazio, tentando deteccao lazy...");
@@ -893,7 +896,8 @@ extern "C"
             return url.c_str();
         }
 
-        url = "chrome-extension://" + g_ublock_extension_id + "/options.html";
+        // uBlock Origin Lite usa "dashboard.html" como options_page, não "options.html"
+        url = "chrome-extension://" + g_ublock_extension_id + "/dashboard.html";
         DebugLogFormat("[TinyCEF] tinycef_get_ublock_url - %s", url.c_str());
         return url.c_str();
     }

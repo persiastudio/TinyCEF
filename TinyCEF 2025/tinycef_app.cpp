@@ -13,6 +13,7 @@
 #include <shlwapi.h>
 #include <bcrypt.h>
 #include <stdio.h>
+#include <mutex>
 
 #pragma comment(lib, "shlwapi.lib")
 #pragma comment(lib, "bcrypt.lib")
@@ -23,6 +24,21 @@
 std::string g_ublock_extension_id = "";
 std::string g_ublock_extension_id_source = "";
 std::string g_extension_dir = "";
+static CefRefPtr<CefRequestContext> g_extension_context;
+static std::mutex g_extension_context_mutex;
+
+void TinyCEF_SetExtensionContext(CefRefPtr<CefRequestContext> ctx)
+{
+    std::lock_guard<std::mutex> lock(g_extension_context_mutex);
+    g_extension_context = ctx;
+    // Opcional: colocar seu LogDebug aqui
+}
+
+CefRefPtr<CefRequestContext> TinyCEF_GetExtensionContext()
+{
+    std::lock_guard<std::mutex> lock(g_extension_context_mutex);
+    return g_extension_context;
+}
 
 // ═══════════════════════════════════════════════════════════════
 // Helpers de logging (single-line)
@@ -406,7 +422,6 @@ static bool ScanExtensionsDir(const std::string& extDir)
 // ═══════════════════════════════════════════════════════════════
 static std::string ComputeExtensionID(const std::string& path)
 {
-    // Normalizar path
     std::string normalized;
     normalized.reserve(path.length());
 
@@ -417,15 +432,11 @@ static std::string ComputeExtensionID(const std::string& path)
         normalized += static_cast<char>(tolower(static_cast<unsigned char>(c)));
     }
 
-    // Remover trailing slash
     while (!normalized.empty() && normalized.back() == '/')
-    {
         normalized.pop_back();
-    }
 
     if (normalized.empty()) return "";
 
-    // SHA-256 via BCrypt (Windows CNG)
     BCRYPT_ALG_HANDLE hAlg = NULL;
     NTSTATUS status = BCryptOpenAlgorithmProvider(&hAlg, BCRYPT_SHA256_ALGORITHM, NULL, 0);
     if (status != 0)
@@ -457,17 +468,20 @@ static std::string ComputeExtensionID(const std::string& path)
 
     if (status != 0) return "";
 
-    // Converter primeiros 16 bytes para hex (lowercase a-f)
-    char hex[33];
+    // CORREÇÃO: Chromium usa encoding a-p (nibble 0→'a', 15→'p'), NÃO hex!
+    // O código anterior usava sprintf "%02x" que gera "0-9a-f" — errado.
+    char id[33];
     for (int i = 0; i < 16; i++)
     {
-        sprintf_s(hex + i * 2, 3, "%02x", hash[i]);
+        unsigned char byte = hash[i];
+        id[i * 2] = 'a' + ((byte >> 4) & 0x0F);  // high nibble
+        id[i * 2 + 1] = 'a' + (byte & 0x0F);          // low nibble
     }
-    hex[32] = '\0';
+    id[32] = '\0';
 
-    LogDebugFormat("[TinyCEF] ComputeExtensionID (path-SHA256) - Path: %s -> ID: %s", normalized.c_str(), hex);
+    LogDebugFormat("[TinyCEF] ComputeExtensionID (path-SHA256 a-p) - Path: %s -> ID: %s", normalized.c_str(), id);
 
-    return std::string(hex);
+    return std::string(id);
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -995,7 +1009,26 @@ void TinyCEFApp::OnContextInitialized()
 {
     LogDebug("[TinyCEF] OnContextInitialized - CEF context inicializado");
 
-    // Tentar detectar ID do uBlock via multiplos caminhos
+    // Criar contexto dedicado para browsers com extensoes.
+    // Usa CefRequestContextSettings padrao (cache proprio) mas herda
+    // as extensoes carregadas via --load-extension do contexto global.
+    // Isso evita que o contexto de extensao interfira com os browsers normais.
+    CefRequestContextSettings ctx_settings;
+    CefRefPtr<CefRequestContext> extension_ctx = CefRequestContext::CreateContext(
+        ctx_settings, nullptr);
+
+    if (extension_ctx)
+    {
+        TinyCEF_SetExtensionContext(extension_ctx);
+        LogDebug("[TinyCEF] OnContextInitialized - Contexto de extensao criado");
+    }
+    else
+    {
+        LogDebug("[TinyCEF] OnContextInitialized - AVISO: Falha ao criar contexto de extensao, usando global");
+        TinyCEF_SetExtensionContext(CefRequestContext::GetGlobalContext());
+    }
+
+    // Detectar ID do uBlock
     std::string appdata = GetLocalAppDataPath();
     std::string dll_dir = GetTinyCEFDirectory();
     if (!appdata.empty())
