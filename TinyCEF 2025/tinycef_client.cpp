@@ -346,7 +346,7 @@ void TinyCEFClient::OnPaint(CefRefPtr<CefBrowser> browser,
         }
         rgba.resize(required_size);
 
-        // Conversao BGRA -> RGBA
+        // Conversão BGRA -> RGBA
         for (size_t i = 0; i < pixelCount; i++)
         {
                 size_t idx = i * 4;
@@ -356,7 +356,7 @@ void TinyCEFClient::OnPaint(CefRefPtr<CefBrowser> browser,
                 rgba[idx + 3] = src[idx + 3]; // A = A
         }
 
-        // Enviar pro bridge do SLOT correto
+        // Enviar para o bridge do SLOT correto
         TinyCEFBridge_SetFrame(m_slot_id, rgba.data(), width, height);
 }
 

@@ -11,13 +11,13 @@ tinycef_tabs_init();
 
 event_user(0);
 
-// Criar primeira aba atraves do sistema
+// Criar primeira aba através do sistema
 var first_tab_id = tinycef_tabs_new("https://google.com.br", BsWidth, TCEFHgt, BmLayer[l], l);
 
 if (first_tab_id >= 0)
 {
-    // Encontrar a instancia correta pelo tab_id
-    var first_tab = global.browser_tabs[0]; // primeira aba = indice 0
+    // Encontrar a instância correta pelo tab_id
+    var first_tab = global.browser_tabs[0]; // primeira aba = índice 0
     if (first_tab != undefined && instance_exists(first_tab.instance))
     {
         with (first_tab.instance)
@@ -32,10 +32,10 @@ else
 }
 
 var W = sprite_width;
-instance_create_layer(x + 04	  , y + 32, BmLayer[l + 1], obj_tinycef_tab		   , {tab_number:0, mylayer:l + 1});
-instance_create_layer(x + 04	  , y + 04, BmLayer[l + 1], obj_tinycef_left_arrow , {mylayer: l + 1}			  );
-instance_create_layer(x + 32	  , y + 04, BmLayer[l + 1], obj_tinycef_reload	   , {mylayer: l + 1}			  );
-instance_create_layer(x + 60	  , y + 04, BmLayer[l + 1], obj_tinycef_right_arrow, {mylayer: l + 1}			  );
-instance_create_layer(x + (W - 56), y + 04, BmLayer[l + 1], obj_tinycef_bookmarks  , {mylayer: l + 1}			  );
-instance_create_layer(x + (W - 28), y + 04, BmLayer[l + 1], obj_tinycef_homepage   , {mylayer: l + 1}			  );
-instance_create_layer(x + (W - 28), y + 32, BmLayer[l + 1], obj_tinycef_new_tab    , {mylayer: l + 1}			  );
+instance_create_layer(x + 04      , y + 32, BmLayer[l + 1], obj_tinycef_tab                , {tab_number:0, mylayer:l + 1});
+instance_create_layer(x + 04      , y + 04, BmLayer[l + 1], obj_tinycef_left_arrow , {mylayer: l + 1}                     );
+instance_create_layer(x + 32      , y + 04, BmLayer[l + 1], obj_tinycef_reload     , {mylayer: l + 1}                     );
+instance_create_layer(x + 60      , y + 04, BmLayer[l + 1], obj_tinycef_right_arrow, {mylayer: l + 1}                     );
+instance_create_layer(x + (W - 56), y + 04, BmLayer[l + 1], obj_tinycef_bookmarks  , {mylayer: l + 1}                     );
+instance_create_layer(x + (W - 28), y + 04, BmLayer[l + 1], obj_tinycef_homepage   , {mylayer: l + 1}                     );
+instance_create_layer(x + (W - 28), y + 32, BmLayer[l + 1], obj_tinycef_new_tab    , {mylayer: l + 1}                     );

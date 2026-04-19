@@ -15,7 +15,7 @@ if (tinycef_frame_ready(bid) == 1)
 
 if (krnl_check_blocking() || !krnl_box_get_active(krnl_guess_box(l))){exit;}
 
-// Verificador de visibilidade: se esta aba NAO esta ativa, sai sem processar inputs
+// Verificador de visibilidade: se esta aba NÃO está ativa, sai sem processar inputs
 if (!visible){exit;}
 
 var prev_focus = cef_has_focus;

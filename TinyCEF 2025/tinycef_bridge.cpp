@@ -20,8 +20,8 @@ static const size_t CLEANUP_INTERVAL = 300;
 
 void TinyCEFBridge_InitAll()
 {
-    // Nao e possivel copiar FrameBridge (std::mutex).
-    // Ja foi zero-inicializado na declaracao static. Reset manual:
+    // Não é possível copiar FrameBridge (std::mutex).
+    // Já foi zero-inicializado na declaração static. Reset manual:
     for (int i = 0; i < TINYCEF_MAX_BROWSERS; i++)
     {
         TinyCEFBridge_Cleanup(i);
@@ -39,7 +39,7 @@ void TinyCEFBridge_SetFrame(int slot_id, const uint8_t* src, int w, int h)
 
     bridge.total_frames++;
 
-    // Limpeza periodica
+    // Limpeza periódica
     if (bridge.total_frames - bridge.last_cleanup >= CLEANUP_INTERVAL)
     {
         bridge.back.clear();

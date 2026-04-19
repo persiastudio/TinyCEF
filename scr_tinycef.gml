@@ -42,7 +42,7 @@ function tinycef_start_dll()
         global.cef_fn_frame_ready =
         external_define(DLL, "tinycef_frame_ready", dll_cdecl, ty_real, 1, ty_real);
 
-        // URL e Titulo (browser_id, url / browser_id)
+        // URL e Título (browser_id, url / browser_id)
         global.cef_fn_load_url =
         external_define(DLL, "tinycef_load_url", dll_cdecl, ty_real, 2, ty_real, ty_string);
 
@@ -58,7 +58,7 @@ function tinycef_start_dll()
         global.cef_fn_title_changed =
         external_define(DLL, "tinycef_title_changed", dll_cdecl, ty_real, 1, ty_real);
 
-        // Navegacao (browser_id)
+        // Navegação (browser_id)
         global.cef_fn_go_back =
         external_define(DLL, "tinycef_go_back", dll_cdecl, ty_real, 1, ty_real);
 
@@ -187,8 +187,8 @@ function tinycef_create_browser(width, height)
 /// @param height Altura do browser
 /// @param start_url URL inicial (ex: "chrome-extension://ID/options.html")
 /// @returns browser_id (slot index)
-/// NOTA: Para abrir paginas de extensao (chrome-extension://), use ESTA funcao.
-/// O CEF requer que o browser seja CRIADO com a URL da extensao como URL inicial.
+/// NOTA: Para abrir páginas de extensão (chrome-extension://), use ESTA função.
+/// O CEF requer que o browser seja CRIADO com a URL da extensão como URL inicial.
 /// Navegar um browser existente para chrome-extension:// da ERR_BLOCKED_BY_CLIENT.
 function tinycef_create_browser_url(width, height, start_url)
 {
@@ -233,7 +233,7 @@ function tinycef_copy_frame(browser_id, size)
 }
 
 // ============================================================
-// URL / Titulo / Navegacao (per-browser)
+// URL / Título / Navegação (per-browser)
 // ============================================================
 function tinycef_load_url(browser_id, url)
 {
@@ -506,7 +506,7 @@ function tinycef_tabs_new(url, width, height, _layer, handle)
                 tinycef_tabs_switch(idx);
         }
 
-        show_debug_message("[TinyCEF Tab Handler] Aba criada indice=" + string(idx) + " id=" + string(tab_id));
+        show_debug_message("[TinyCEF Tab Handler] Aba criada índice=" + string(idx) + " id=" + string(tab_id));
         return tab_id;
 }
 
@@ -522,7 +522,7 @@ function tinycef_tabs_new_url(url, width, height, _layer, handle)
 
     show_debug_message("[TinyCEF Tab Handler] Criando aba (URL-mode) id=" + string(tab_id) + ": " + url);
 
-    // Passar URL via struct - GameMaker injeta essas variaveis ANTES do Create Event
+    // Passar URL via struct - GameMaker injeta essas variáveis ANTES do Create Event
     var browser_inst = instance_create_layer(BsmLeft, TCEFSpY, _layer, obj_tinycef_core,
     {
         l: handle,
@@ -554,7 +554,7 @@ function tinycef_tabs_new_url(url, width, height, _layer, handle)
         tinycef_tabs_switch(idx);
     }
 
-    show_debug_message("[TinyCEF Tab Handler] Aba (URL-mode) criada indice=" + string(idx) + " id=" + string(tab_id));
+    show_debug_message("[TinyCEF Tab Handler] Aba (URL-mode) criada índice=" + string(idx) + " id=" + string(tab_id));
     return tab_id;
 }
 
@@ -562,7 +562,7 @@ function tinycef_tabs_switch(index)
 {
         if (index < 0 || index >= array_length(global.browser_tabs))
         {
-                show_debug_message("[TinyCEF Tab Handler] ERRO: Indice invalido " + string(index));
+                show_debug_message("[TinyCEF Tab Handler] ERRO: Índice inválido " + string(index));
                 return false;
         }
 
@@ -663,16 +663,16 @@ function tinycef_tabs_reposition_buttons()
 
         with (obj_tinycef_tab)
         {
-                // Encontrar o indice desta tab no array
+                // Encontrar o índice desta tab no array
                 var pos = -1;
                 for (var i = 0; i < array_length(global.browser_tabs); i++)
                 {
                         if (global.browser_tabs[i].id == tab_number) { pos = i; break; }
                 }
-                // Se nao encontrou (tab destruida), destroi o botao
+                // Se não encontrou (tab destruída), destrói o botão
                 if (pos < 0) { instance_destroy(); continue; }
 
-                // Mover para a posicao correta
+                // Mover para a posição correta
                 x = base_x + (pos * tab_w);
                 y = base_y;
         }

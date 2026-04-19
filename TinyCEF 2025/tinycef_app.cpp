@@ -46,7 +46,7 @@ static void LogDebugString(const std::string& msg)
 }
 
 // ═══════════════════════════════════════════════════════════════
-// Funcoes auxiliares
+// Funções auxiliares
 // ═══════════════════════════════════════════════════════════════
 static std::string GetTinyCEFDirectory()
 {
@@ -148,7 +148,7 @@ void TinyCEFApp::OnBeforeCommandLineProcessing(
     command_line->AppendSwitch("disable-threaded-scrolling");
 
     // ============================================================
-    // USER DATA DIR - Forcar o CEF a usar nosso diretorio
+    // USER DATA DIR - Forçar o CEF a usar nosso diretório
     // ============================================================
     std::string _appdata = GetLocalAppDataPath();
     if (!_appdata.empty())
@@ -163,7 +163,7 @@ void TinyCEFApp::OnBeforeCommandLineProcessing(
     bool is_browser_process = procType.empty();
 
     // ============================================================
-    // EXTENSION SETUP - COPIA PARA LOCALAPPDATA (so no processo browser)
+    // EXTENSION SETUP - CÓPIA PARA LOCALAPPDATA (só no processo browser)
     // ============================================================
     if (is_browser_process)
     {
@@ -233,7 +233,7 @@ void TinyCEFApp::OnBeforeCommandLineProcessing(
     command_line->AppendSwitch("disable-extensions-http-throttling");
     command_line->AppendSwitch("allow-file-access-from-files");
 
-    // FLAGS PARA EXTENSOES
+    // FLAGS PARA EXTENSÕES
     command_line->AppendSwitch("allow-chrome-scheme");
     command_line->AppendSwitchWithValue("extensions-install-verification", "bootstrap");
     command_line->AppendSwitch("enable-extensions");

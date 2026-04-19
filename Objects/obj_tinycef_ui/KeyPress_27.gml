@@ -1,1 +1,1 @@
-// V2.02.0 - uBlock interceptacao removida
+// V2.02.0 - uBlock interceptação removida

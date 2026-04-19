@@ -1,4 +1,4 @@
-// Desenhar o favicon - encontrar o indice real da tab pelo ID
+// Desenhar o favicon - encontrar o índice real da tab pelo ID
 var idx = -1;
 for (var i = 0; i < array_length(global.browser_tabs); i++)
 {

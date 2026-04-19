@@ -12,5 +12,5 @@ if (cef_initialized && cef_browser_id >= 0)
 }
 else
 {
-    show_debug_message("[TinyCEF] ALARM 0 - ERRO: CEF nao esta inicializado!");
+    show_debug_message("[TinyCEF] ALARM 0 - ERRO: CEF não está inicializado!");
 }

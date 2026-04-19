@@ -2,7 +2,7 @@ a = 0;
 sel = 0;
 image_speed = 0;
 
-// Comparar pelo ID estavel da tab, nao pelo indice
+// Comparar pelo ID estável da tab, não pelo índice
 var active = tinycef_tabs_get_active();
 var is_active = false;
 if (active != undefined && active >= 0)

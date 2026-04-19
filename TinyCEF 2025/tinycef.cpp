@@ -170,7 +170,7 @@ extern "C"
         std::string appdata = GetLocalAppDataPath();
         if (appdata.empty())
         {
-            DebugLog("[TinyCEF] tinycef_init - ERRO: Não foi possivel obter LocalAppData.");
+            DebugLog("[TinyCEF] tinycef_init - ERRO: Não foi possível obter LocalAppData.");
             return 0.0;
         }
 
@@ -378,7 +378,7 @@ extern "C"
                 CefRefPtr<CefFrame> frame = g_slots[slot].browser->GetMainFrame();
                 if (!frame)
                 {
-                    DebugLogFormat("[TinyCEF] tinycef_load_url - Slot %d Frame nao disponivel", slot);
+                    DebugLogFormat("[TinyCEF] tinycef_load_url - Slot %d Frame não disponível", slot);
                     return;
                 }
 
@@ -810,7 +810,7 @@ extern "C"
 
         if (!g_cef_initialized)
         {
-            DebugLog("[TinyCEF] tinycef_shutdown - CEF nao estava inicializado");
+            DebugLog("[TinyCEF] tinycef_shutdown - CEF não estava inicializado");
             return 1.0;
         }
 

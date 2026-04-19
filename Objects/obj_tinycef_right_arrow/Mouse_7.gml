@@ -1,4 +1,4 @@
-/// Botao Avancar
+/// Botão Avançar
 if (krnl_check_blocking() || !krnl_box_get_active(krnl_guess_box(mylayer))){exit;}
 
 var active = tinycef_tabs_get_active();

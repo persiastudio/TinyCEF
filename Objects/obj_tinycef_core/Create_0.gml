@@ -26,27 +26,27 @@ cef_initialized = false;
 my_tab_index = -1;
 cef_skip_homepage = false;  // NOVO: pular Alarm 0 homepage
 
-// Receber parametros passados via instance_create_layer struct
-// GameMaker injeta variaveis do struct ANTES do Create Event rodar
+// Receber parâmetros passados via instance_create_layer struct
+// GameMaker injeta variáveis do struct ANTES do Create Event rodar
 if (variable_instance_exists(id, "_cef_start_url"))
 {
     cef_url = _cef_start_url;
-    cef_skip_homepage = true;  // nao carregar homepage depois
+    cef_skip_homepage = true;  // não carregar homepage depois
 }
 
 var slot = -1;
 
 if (cef_skip_homepage && cef_url != "about:blank" && cef_url != "")
 {
-    // Modo URL: cria o browser JA com a URL inicial
+    // Modo URL: cria o browser JÁ com a URL inicial
     slot = tinycef_create_browser_url(cef_width, cef_height, cef_url);
     show_debug_message("[TinyCEF] CREATE - Browser criado em URL-mode no slot " + string(slot));
 }
 else
 {
-    // Modo padrao: cria browser vazio e navega depois
+    // Modo padrão: cria browser vazio e navega depois
     slot = tinycef_create_browser(cef_width, cef_height);
-    show_debug_message("[TinyCEF] CREATE - Browser criado em modo padrao no slot " + string(slot));
+    show_debug_message("[TinyCEF] CREATE - Browser criado em modo padrão no slot " + string(slot));
 }
 
 if (slot >= 0)
