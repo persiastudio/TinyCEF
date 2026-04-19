@@ -162,7 +162,7 @@ function tinycef_init(width, height)
     }
     else
     {
-		show_debug_message("[TinyCEF RT] RT is already ON.");
+                show_debug_message("[TinyCEF RT] RT is already ON.");
     }
 }
 
@@ -250,11 +250,11 @@ function tinycef_get_title(browser_id)
 
     if (t == "about:blank")
     {
-		final_t = krnl_text(9, 0);
+                final_t = krnl_text(9, 0);
     }
     else
     {
-		final_t = t;
+                final_t = t;
     }
 
     return final_t;
@@ -338,7 +338,7 @@ function tinycef_store_favicon(browser_id, tab_index)
     {
         if (surface_exists(global.browser_favicon_surface[tab_index]))
         {
-			surface_free(global.browser_favicon_surface[tab_index]);
+                        surface_free(global.browser_favicon_surface[tab_index]);
         }
 
         global.browser_favicon_surface[tab_index] = -1;
@@ -358,7 +358,7 @@ function tinycef_store_favicon(browser_id, tab_index)
         buffer_delete(buff);
         if (surface_exists(global.browser_favicon_surface[tab_index]))
         {
-			surface_free(global.browser_favicon_surface[tab_index]);
+                        surface_free(global.browser_favicon_surface[tab_index]);
         }
 
         global.browser_favicon_surface[tab_index] = -1;
@@ -372,7 +372,7 @@ function tinycef_store_favicon(browser_id, tab_index)
         buffer_delete(buff);
         if (surface_exists(global.browser_favicon_surface[tab_index]))
         {
-			surface_free(global.browser_favicon_surface[tab_index]);
+                        surface_free(global.browser_favicon_surface[tab_index]);
         }
 
         global.browser_favicon_surface[tab_index] = -1;
@@ -389,7 +389,7 @@ function tinycef_store_favicon(browser_id, tab_index)
         surface_free(surf_src);
         if (surface_exists(global.browser_favicon_surface[tab_index]))
         {
-			surface_free(global.browser_favicon_surface[tab_index]);
+                        surface_free(global.browser_favicon_surface[tab_index]);
         }
 
         global.browser_favicon_surface[tab_index] = -1;
@@ -405,7 +405,7 @@ function tinycef_store_favicon(browser_id, tab_index)
 
     if (surface_exists(global.browser_favicon_surface[tab_index]))
     {
-		surface_free(global.browser_favicon_surface[tab_index]);
+                surface_free(global.browser_favicon_surface[tab_index]);
     }
 
     global.browser_favicon_surface[tab_index] = surf_final;
@@ -500,7 +500,7 @@ function tinycef_tabs_new(url, width, height, _layer, handle)
 
     if (global.browser_active_index == -1)
     {
-		tinycef_tabs_switch(idx);
+                tinycef_tabs_switch(idx);
     }
 
     show_debug_message("[TinyCEF Tab Handler] Aba criada índice=" + string(idx) + " id=" + string(tab_id));
@@ -568,8 +568,8 @@ function tinycef_tabs_switch(index)
         var tab = global.browser_tabs[i];
         if (instance_exists(tab.instance))
         {
-			tab.instance.visible       = false;
-			tab.instance.cef_has_focus = false;
+                        tab.instance.visible       = false;
+                        tab.instance.cef_has_focus = false;
         }
     }
 
@@ -592,7 +592,7 @@ function tinycef_tabs_switch_by_id(tab_id)
     {
         if (global.browser_tabs[i].id == tab_id)
         {
-			return tinycef_tabs_switch(i);
+                        return tinycef_tabs_switch(i);
         }
     }
     return false;
@@ -603,7 +603,7 @@ function tinycef_tabs_close(tab_id)
     var index = -1;
     for (var i = 0; i < array_length(global.browser_tabs); i++)
     {
-		if (global.browser_tabs[i].id == tab_id) { index = i; break; }
+                if (global.browser_tabs[i].id == tab_id) { index = i; break; }
     }
     if (index < 0) { return false; }
 
@@ -614,7 +614,7 @@ function tinycef_tabs_close(tab_id)
         var tab = global.browser_tabs[0];
         if (instance_exists(tab.instance))
         {
-			with (tab.instance) { tinycef_load_url(cef_browser_id, "about:blank"); cef_url = "about:blank"; }
+                        with (tab.instance) { tinycef_load_url(cef_browser_id, "about:blank"); cef_url = "about:blank"; }
         }
         tab.url   = "about:blank";
         tab.title = "Nova Guia";
@@ -627,7 +627,7 @@ function tinycef_tabs_close(tab_id)
     var tab = global.browser_tabs[index];
     if (instance_exists(tab.instance))
     {
-		with (tab.instance) { tinycef_close_browser(cef_browser_id); instance_destroy(); }
+                with (tab.instance) { tinycef_close_browser(cef_browser_id); instance_destroy(); }
     }
     if (surface_exists(global.browser_favicon_surface[index])) { surface_free(global.browser_favicon_surface[index]); }
 
@@ -637,7 +637,7 @@ function tinycef_tabs_close(tab_id)
 
     if (global.browser_active_index >= array_length(global.browser_tabs))
     {
-		global.browser_active_index = array_length(global.browser_tabs) - 1;
+                global.browser_active_index = array_length(global.browser_tabs) - 1;
     }
 
     tinycef_tabs_switch(global.browser_active_index);
@@ -664,7 +664,7 @@ function tinycef_tabs_reposition_buttons()
         var pos = -1;
         for (var i = 0; i < array_length(global.browser_tabs); i++)
         {
-			if (global.browser_tabs[i].id == tab_number) { pos = i; break; }
+                        if (global.browser_tabs[i].id == tab_number) { pos = i; break; }
         }
         // Se não encontrou (tab destruída), destrói o botão
         if (pos < 0) { instance_destroy(); continue; }
@@ -672,18 +672,6 @@ function tinycef_tabs_reposition_buttons()
         // Mover para a posição correta
         x = base_x + (pos * tab_w);
         y = base_y;
-
-        // Reposicionar filhos (favicon e botão X)
-        if (variable_instance_exists(id, "favicon") && instance_exists(favicon))
-        {
-            favicon.x = x + 3;
-            favicon.y = y + 3;
-        }
-        if (variable_instance_exists(id, "myclose") && instance_exists(myclose))
-        {
-            myclose.x = x + (sprite_width - 15);
-            myclose.y = y + 7;
-        }
     }
 }
 
@@ -692,11 +680,11 @@ function tinycef_tabs_get_active()
     if (global.browser_active_index >= 0
     && global.browser_active_index < array_length(global.browser_tabs))
     {
-		return global.browser_active_index;
+                return global.browser_active_index;
     }
     else
     {
-		return undefined;
+                return undefined;
     }
 }
 
@@ -712,7 +700,7 @@ function tinycef_tabs_update_info(browser_instance)
 
     for (var i = 0; i < array_length(global.browser_tabs); i++)
     {
-		if (global.browser_tabs[i].id == inst_tab_id) { idx = i; break; }
+                if (global.browser_tabs[i].id == inst_tab_id) { idx = i; break; }
     }
     if (idx < 0) { return; }
 
@@ -723,7 +711,7 @@ function tinycef_tabs_update_info(browser_instance)
     if (tinycef_title_changed(bid)) { tab.title = tinycef_get_title(bid); }
     if (tinycef_favicon_changed(bid))
     {
-		tinycef_store_favicon(bid, idx);
+                tinycef_store_favicon(bid, idx);
     }
 }
 
@@ -739,8 +727,8 @@ function tinycef_tabs_cleanup()
         {
             with (tab.instance)
             {
-				tinycef_close_browser(cef_browser_id);
-				instance_destroy();
+                                tinycef_close_browser(cef_browser_id);
+                                instance_destroy();
             }
         }
     }
@@ -749,7 +737,7 @@ function tinycef_tabs_cleanup()
     {
         if (surface_exists(global.browser_favicon_surface[i]))
         {
-			surface_free(global.browser_favicon_surface[i]);
+                        surface_free(global.browser_favicon_surface[i]);
         }
     }
 

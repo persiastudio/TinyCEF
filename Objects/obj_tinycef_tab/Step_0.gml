@@ -13,3 +13,15 @@ var is_active  = (active_tab.id == tab_number);
 a = is_active;
 image_index  = (ThmGrID mod 3) * 2 + !a;
 image_xscale = obj_tinycef_ui.image_xscale;
+
+// Reposicionar filhos (favicon e botão X) de acordo com o próprio x/y
+if (variable_instance_exists(id, "favicon") && instance_exists(favicon))
+{
+    favicon.x = x + 3;
+    favicon.y = y + 3;
+}
+if (variable_instance_exists(id, "myclose") && instance_exists(myclose))
+{
+    myclose.x = x + (sprite_width - 15);
+    myclose.y = y + 7;
+}
