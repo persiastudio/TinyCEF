@@ -151,18 +151,18 @@ function tinycef_init(width, height)
 
         if (result)
         {
-                show_debug_message("[TinyCEF RT] Runtime successfully started!");
-                return true;
+            show_debug_message("[TinyCEF RT] Runtime successfully started!");
+            return true;
         }
         else
         {
-                show_debug_message("[TinyCEF RT] Runtime returned an error.");
-                return false;
+            show_debug_message("[TinyCEF RT] Runtime returned an error.");
+            return false;
         }
     }
     else
     {
-                show_debug_message("[TinyCEF RT] RT is already ON.");
+        show_debug_message("[TinyCEF RT] RT is already ON.");
     }
 }
 
@@ -250,11 +250,11 @@ function tinycef_get_title(browser_id)
 
     if (t == "about:blank")
     {
-                final_t = krnl_text(9, 0);
+        final_t = krnl_text(9, 0);
     }
     else
     {
-                final_t = t;
+        final_t = t;
     }
 
     return final_t;
@@ -338,7 +338,7 @@ function tinycef_store_favicon(browser_id, tab_index)
     {
         if (surface_exists(global.browser_favicon_surface[tab_index]))
         {
-                        surface_free(global.browser_favicon_surface[tab_index]);
+            surface_free(global.browser_favicon_surface[tab_index]);
         }
 
         global.browser_favicon_surface[tab_index] = -1;
@@ -358,7 +358,7 @@ function tinycef_store_favicon(browser_id, tab_index)
         buffer_delete(buff);
         if (surface_exists(global.browser_favicon_surface[tab_index]))
         {
-                        surface_free(global.browser_favicon_surface[tab_index]);
+            surface_free(global.browser_favicon_surface[tab_index]);
         }
 
         global.browser_favicon_surface[tab_index] = -1;
@@ -372,7 +372,7 @@ function tinycef_store_favicon(browser_id, tab_index)
         buffer_delete(buff);
         if (surface_exists(global.browser_favicon_surface[tab_index]))
         {
-                        surface_free(global.browser_favicon_surface[tab_index]);
+            surface_free(global.browser_favicon_surface[tab_index]);
         }
 
         global.browser_favicon_surface[tab_index] = -1;
@@ -389,7 +389,7 @@ function tinycef_store_favicon(browser_id, tab_index)
         surface_free(surf_src);
         if (surface_exists(global.browser_favicon_surface[tab_index]))
         {
-                        surface_free(global.browser_favicon_surface[tab_index]);
+            surface_free(global.browser_favicon_surface[tab_index]);
         }
 
         global.browser_favicon_surface[tab_index] = -1;
@@ -405,7 +405,7 @@ function tinycef_store_favicon(browser_id, tab_index)
 
     if (surface_exists(global.browser_favicon_surface[tab_index]))
     {
-                surface_free(global.browser_favicon_surface[tab_index]);
+        surface_free(global.browser_favicon_surface[tab_index]);
     }
 
     global.browser_favicon_surface[tab_index] = surf_final;
@@ -500,7 +500,7 @@ function tinycef_tabs_new(url, width, height, _layer, handle)
 
     if (global.browser_active_index == -1)
     {
-                tinycef_tabs_switch(idx);
+        tinycef_tabs_switch(idx);
     }
 
     show_debug_message("[TinyCEF Tab Handler] Aba criada índice=" + string(idx) + " id=" + string(tab_id));
@@ -509,50 +509,50 @@ function tinycef_tabs_new(url, width, height, _layer, handle)
 
 function tinycef_tabs_new_url(url, width, height, _layer, handle)
 {
-if (array_length(global.browser_tabs) >= global.browser_max_tabs)
-{
-    show_debug_message("[TinyCEF Tab Handler] ERRO: Limite atingido!");
-    return -1;
-}
+    if (array_length(global.browser_tabs) >= global.browser_max_tabs)
+    {
+        show_debug_message("[TinyCEF Tab Handler] ERRO: Limite atingido!");
+        return -1;
+    }
 
-var tab_id = global.browser_next_tab_id++;
+    var tab_id = global.browser_next_tab_id++;
 
-show_debug_message("[TinyCEF Tab Handler] Criando aba (URL-mode) id=" + string(tab_id) + ": " + url);
+    show_debug_message("[TinyCEF Tab Handler] Criando aba (URL-mode) id=" + string(tab_id) + ": " + url);
 
-// Passar URL via struct - GameMaker injeta essas variáveis ANTES do Create Event
-var browser_inst = instance_create_layer(BsmLeft, TCEFSpY, _layer, obj_tinycef_core,
-{
-    l: handle,
-    _cef_start_url: url
-});
+    // Passar URL via struct - GameMaker injeta essas variáveis ANTES do Create Event
+    var browser_inst = instance_create_layer(BsmLeft, TCEFSpY, _layer, obj_tinycef_core,
+    {
+        l: handle,
+        _cef_start_url: url
+    });
 
-with (browser_inst)
-{
-    visible      = false;
-    my_tab_index = tab_id;
-}
+    with (browser_inst)
+    {
+        visible      = false;
+        my_tab_index = tab_id;
+    }
 
-var idx = array_length(global.browser_tabs);
-array_push(global.browser_tabs,
-{
-    id:       tab_id,
-    instance: browser_inst,
-    url:      url,
-    title:    "Nova Guia",
-    loading:  true,
-});
+    var idx = array_length(global.browser_tabs);
+    array_push(global.browser_tabs,
+    {
+        id:       tab_id,
+        instance: browser_inst,
+        url:      url,
+        title:    "Nova Guia",
+        loading:  true,
+    });
 
-// Garantir que os arrays de favicon cresçam junto
-array_push(global.browser_favicon_surface, -1);
-array_push(global.browser_favicon_valid, false);
+    // Garantir que os arrays de favicon cresçam junto
+    array_push(global.browser_favicon_surface, -1);
+    array_push(global.browser_favicon_valid, false);
 
-if (global.browser_active_index == -1)
-{
-    tinycef_tabs_switch(idx);
-}
+    if (global.browser_active_index == -1)
+    {
+        tinycef_tabs_switch(idx);
+    }
 
-show_debug_message("[TinyCEF Tab Handler] Aba (URL-mode) criada índice=" + string(idx) + " id=" + string(tab_id));
-return tab_id;
+    show_debug_message("[TinyCEF Tab Handler] Aba (URL-mode) criada índice=" + string(idx) + " id=" + string(tab_id));
+    return tab_id;
 }
 
 function tinycef_tabs_switch(index)
@@ -568,8 +568,8 @@ function tinycef_tabs_switch(index)
         var tab = global.browser_tabs[i];
         if (instance_exists(tab.instance))
         {
-                        tab.instance.visible       = false;
-                        tab.instance.cef_has_focus = false;
+            tab.instance.visible       = false;
+            tab.instance.cef_has_focus = false;
         }
     }
 
@@ -592,7 +592,7 @@ function tinycef_tabs_switch_by_id(tab_id)
     {
         if (global.browser_tabs[i].id == tab_id)
         {
-                        return tinycef_tabs_switch(i);
+            return tinycef_tabs_switch(i);
         }
     }
     return false;
@@ -603,7 +603,7 @@ function tinycef_tabs_close(tab_id)
     var index = -1;
     for (var i = 0; i < array_length(global.browser_tabs); i++)
     {
-                if (global.browser_tabs[i].id == tab_id) { index = i; break; }
+        if (global.browser_tabs[i].id == tab_id) { index = i; break; }
     }
     if (index < 0) { return false; }
 
@@ -614,7 +614,7 @@ function tinycef_tabs_close(tab_id)
         var tab = global.browser_tabs[0];
         if (instance_exists(tab.instance))
         {
-                        with (tab.instance) { tinycef_load_url(cef_browser_id, "about:blank"); cef_url = "about:blank"; }
+            with (tab.instance) { tinycef_load_url(cef_browser_id, "about:blank"); cef_url = "about:blank"; }
         }
         tab.url   = "about:blank";
         tab.title = "Nova Guia";
@@ -627,7 +627,7 @@ function tinycef_tabs_close(tab_id)
     var tab = global.browser_tabs[index];
     if (instance_exists(tab.instance))
     {
-                with (tab.instance) { tinycef_close_browser(cef_browser_id); instance_destroy(); }
+        with (tab.instance) { tinycef_close_browser(cef_browser_id); instance_destroy(); }
     }
     if (surface_exists(global.browser_favicon_surface[index])) { surface_free(global.browser_favicon_surface[index]); }
 
@@ -637,19 +637,19 @@ function tinycef_tabs_close(tab_id)
 
     if (global.browser_active_index >= array_length(global.browser_tabs))
     {
-                global.browser_active_index = array_length(global.browser_tabs) - 1;
+        global.browser_active_index = array_length(global.browser_tabs) - 1;
     }
 
     tinycef_tabs_switch(global.browser_active_index);
 
-    // Reposicionar os botoes de tab restantes
+    // Reposicionar os botões de tab restantes
     tinycef_tabs_reposition_buttons();
 
     return true;
 }
 
 // ============================================================
-// Reposicionar botoes de tab (usado ao fechar uma tab)
+// Reposicionar botões de tab (usado ao fechar uma tab)
 // ============================================================
 function tinycef_tabs_reposition_buttons()
 {
@@ -664,7 +664,7 @@ function tinycef_tabs_reposition_buttons()
         var pos = -1;
         for (var i = 0; i < array_length(global.browser_tabs); i++)
         {
-                        if (global.browser_tabs[i].id == tab_number) { pos = i; break; }
+            if (global.browser_tabs[i].id == tab_number) { pos = i; break; }
         }
         // Se não encontrou (tab destruída), destrói o botão
         if (pos < 0) { instance_destroy(); continue; }
@@ -680,11 +680,11 @@ function tinycef_tabs_get_active()
     if (global.browser_active_index >= 0
     && global.browser_active_index < array_length(global.browser_tabs))
     {
-                return global.browser_active_index;
+        return global.browser_active_index;
     }
     else
     {
-                return undefined;
+        return undefined;
     }
 }
 
@@ -700,7 +700,7 @@ function tinycef_tabs_update_info(browser_instance)
 
     for (var i = 0; i < array_length(global.browser_tabs); i++)
     {
-                if (global.browser_tabs[i].id == inst_tab_id) { idx = i; break; }
+        if (global.browser_tabs[i].id == inst_tab_id) { idx = i; break; }
     }
     if (idx < 0) { return; }
 
@@ -711,7 +711,7 @@ function tinycef_tabs_update_info(browser_instance)
     if (tinycef_title_changed(bid)) { tab.title = tinycef_get_title(bid); }
     if (tinycef_favicon_changed(bid))
     {
-                tinycef_store_favicon(bid, idx);
+        tinycef_store_favicon(bid, idx);
     }
 }
 
@@ -727,8 +727,8 @@ function tinycef_tabs_cleanup()
         {
             with (tab.instance)
             {
-                                tinycef_close_browser(cef_browser_id);
-                                instance_destroy();
+                tinycef_close_browser(cef_browser_id);
+                instance_destroy();
             }
         }
     }
@@ -737,7 +737,7 @@ function tinycef_tabs_cleanup()
     {
         if (surface_exists(global.browser_favicon_surface[i]))
         {
-                        surface_free(global.browser_favicon_surface[i]);
+            surface_free(global.browser_favicon_surface[i]);
         }
     }
 
