@@ -31,7 +31,7 @@ extern "C"
     TINYCEF_API double tinycef_set_framerate(double browser_id, double fps);
     TINYCEF_API double tinycef_set_focus(double browser_id, double focused);
 
-    // URL/Navegação
+    // URL/NavegaÃ§Ã£o
     TINYCEF_API double tinycef_load_url(double browser_id, const char* url);
     TINYCEF_API const char* tinycef_get_url(double browser_id);
     TINYCEF_API const char* tinycef_get_title(double browser_id);
@@ -68,10 +68,4 @@ extern "C"
     TINYCEF_API double tinycef_key_up(double browser_id, double key);
     TINYCEF_API double tinycef_char(double browser_id, double code);
 
-    // Utilitarios
-    TINYCEF_API const char* tinycef_get_ublock_url();
-    TINYCEF_API double tinycef_set_ublock_id(const char* id);
-    TINYCEF_API double tinycef_refresh_ublock_id();
-    TINYCEF_API const char* tinycef_get_ublock_id();
-    TINYCEF_API const char* tinycef_get_ublock_source();
 }

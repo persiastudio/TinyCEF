@@ -62,8 +62,6 @@ std::atomic<bool> g_lmb_down(false);
 static std::string g_dll_dir;
 static std::string g_locale = "pt-BR";
 static std::string g_user_data_path;
-extern std::string g_ublock_extension_id;
-extern std::string g_ublock_extension_id_source;
 
 // Slot array
 BrowserSlot g_slots[TINYCEF_MAX_BROWSERS];
@@ -263,15 +261,10 @@ extern "C"
             g_slots[slot].favicon_changed = false;
         }
 
-        // Determinar se precisa do contexto global (necessário para chrome-extension://)
-        // URLs de extensão requerem o mesmo contexto onde a extensão foi carregada.
-        // nullptr cria um contexto isolado que não enxerga extensões carregadas via --load-extension.
-        bool needsGlobalContext = (initialUrl.find("chrome-extension://") == 0);
-
-        bool posted = PostToUI([slot, w, h, initialUrl, needsGlobalContext]()
+        bool posted = PostToUI([slot, w, h, initialUrl]()
             {
-                DebugLogFormat("[TinyCEF] Criando browser no slot %d (%dx%d) URL: %s (globalCtx: %s)",
-                    slot, w, h, initialUrl.c_str(), needsGlobalContext ? "sim" : "não");
+                DebugLogFormat("[TinyCEF] Criando browser no slot %d (%dx%d) URL: %s",
+                    slot, w, h, initialUrl.c_str());
 
                 g_slots[slot].client = new TinyCEFClient(w, h, slot);
 
@@ -281,18 +274,8 @@ extern "C"
                 CefBrowserSettings browser_settings;
                 browser_settings.windowless_frame_rate = 1000;
 
-                CefRefPtr<CefRequestContext> ctx = needsGlobalContext
-                    ? TinyCEF_GetExtensionContext()
-                    : nullptr;
-
-                if (needsGlobalContext && !ctx)
-                {
-                    DebugLog("[TinyCEF] AVISO: contexto de extensão não disponivel ainda, usando global como fallback");
-                    ctx = CefRequestContext::GetGlobalContext();
-                }
-
                 CefBrowserHost::CreateBrowser(window_info, g_slots[slot].client, initialUrl,
-                    browser_settings, nullptr, ctx);
+                    browser_settings, nullptr, nullptr);
             });
 
         if (!posted)
@@ -873,88 +856,4 @@ extern "C"
         return 1.0;
     }
 
-    // ═══════════════════════════════════════════════════════════
-    // Utilitarios
-    // ═══════════════════════════════════════════════════════════
-    TINYCEF_API const char* tinycef_get_ublock_url()
-    {
-        static thread_local std::string url;
-
-        if (g_ublock_extension_id.empty())
-        {
-            DebugLog("[TinyCEF] tinycef_get_ublock_url - ID vazio, tentando deteccao lazy...");
-            if (!g_user_data_path.empty())
-            {
-                DetectUBlockExtensionID(g_user_data_path, g_dll_dir);
-            }
-        }
-
-        if (g_ublock_extension_id.empty())
-        {
-            url = "";
-            DebugLog("[TinyCEF] tinycef_get_ublock_url - uBlock ainda nao carregou");
-            return url.c_str();
-        }
-
-        // uBlock Origin Lite usa "dashboard.html" como options_page, não "options.html"
-        url = "chrome-extension://" + g_ublock_extension_id + "/dashboard.html";
-        DebugLogFormat("[TinyCEF] tinycef_get_ublock_url - %s", url.c_str());
-        return url.c_str();
-    }
-
-    TINYCEF_API double tinycef_set_ublock_id(const char* id)
-    {
-        if (!id || strlen(id) == 0)
-        {
-            DebugLog("[TinyCEF] tinycef_set_ublock_id - ERRO: ID invalido");
-            return 0.0;
-        }
-
-        g_ublock_extension_id = id;
-        g_ublock_extension_id_source = "manual";
-
-        std::string msg = "[TinyCEF] tinycef_set_ublock_id - ID definido manualmente: ";
-        msg += id;
-        DebugLog(msg.c_str());
-
-        return 1.0;
-    }
-
-    TINYCEF_API double tinycef_refresh_ublock_id()
-    {
-        DebugLog("[TinyCEF] tinycef_refresh_ublock_id - Forcando re-deteccao...");
-
-        if (g_user_data_path.empty())
-        {
-            DebugLog("[TinyCEF] tinycef_refresh_ublock_id - ERRO: user_data_path vazio");
-            return 0.0;
-        }
-
-        ForceRedetectUBlockID(g_user_data_path, g_dll_dir);
-
-        if (g_ublock_extension_id.empty())
-        {
-            DebugLog("[TinyCEF] tinycef_refresh_ublock_id - uBlock nao encontrado");
-            return 0.0;
-        }
-
-        DebugLogFormat("[TinyCEF] tinycef_refresh_ublock_id - ID: %s (via %s)",
-            g_ublock_extension_id.c_str(),
-            g_ublock_extension_id_source.c_str());
-        return 1.0;
-    }
-
-    TINYCEF_API const char* tinycef_get_ublock_id()
-    {
-        static thread_local std::string id_copy;
-        id_copy = g_ublock_extension_id;
-        return id_copy.c_str();
-    }
-
-    TINYCEF_API const char* tinycef_get_ublock_source()
-    {
-        static thread_local std::string source_copy;
-        source_copy = g_ublock_extension_id_source;
-        return source_copy.c_str();
-    }
 }

@@ -1,6 +1,6 @@
 function tinycef_start_dll()
 {
-        show_debug_message("[TinyCEF V2.01.6 | CEF 145.0.27]");
+        show_debug_message("[TinyCEF V2.02.0 | CEF 145.0.27]");
         show_debug_message("[TinyCEF DLL] Starting TinyCEF DLL...");
 
         #macro DLL "TinyCEF.dll"
@@ -119,22 +119,6 @@ function tinycef_start_dll()
         // Shutdown (sem browser_id)
         global.cef_fn_shutdown =
         external_define(DLL, "tinycef_shutdown", dll_cdecl, ty_real, 0);
-
-        // Utilitarios (sem browser_id)
-        global.cef_fn_get_ublock_url =
-        external_define(DLL, "tinycef_get_ublock_url", dll_cdecl, ty_string, 0);
-
-        global.cef_fn_set_ublock_id =
-        external_define(DLL, "tinycef_set_ublock_id", dll_cdecl, ty_real, 1, ty_string);
-
-        global.cef_fn_refresh_ublock_id =
-        external_define(DLL, "tinycef_refresh_ublock_id", dll_cdecl, ty_real, 0);
-
-        global.cef_fn_get_ublock_id =
-        external_define(DLL, "tinycef_get_ublock_id", dll_cdecl, ty_string, 0);
-
-        global.cef_fn_get_ublock_source =
-        external_define(DLL, "tinycef_get_ublock_source", dll_cdecl, ty_string, 0);
 
         show_debug_message("[TinyCEF-DLL] TinyCEF DLL Started! (multi-browser v2.0)");
 }
@@ -780,30 +764,4 @@ function tinycef_process_mouse_button(browser_id, button, rel_x, rel_y)
         cef_mouse_prev[button] = now;
 }
 
-// ============================================================
-// Utilitarios
-// ============================================================
-function tinycef_get_ublock_url()
-{
-        return external_call(global.cef_fn_get_ublock_url);
-}
 
-function tinycef_set_ublock_id(ID)
-{
-        return external_call(global.cef_fn_set_ublock_id, ID);
-}
-
-function tinycef_refresh_ublock_id()
-{
-        return external_call(global.cef_fn_refresh_ublock_id);
-}
-
-function tinycef_get_ublock_id()
-{
-        return external_call(global.cef_fn_get_ublock_id);
-}
-
-function tinycef_get_ublock_source()
-{
-        return external_call(global.cef_fn_get_ublock_source);
-}

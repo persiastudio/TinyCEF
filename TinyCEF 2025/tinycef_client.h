@@ -18,8 +18,6 @@
 #include "include/cef_render_handler.h"
 #include "include/cef_load_handler.h"
 #include "include/cef_display_handler.h"
-#include "include/cef_request_handler.h"
-#include "include/cef_resource_request_handler.h"
 
 class FaviconDownloader;
 
@@ -28,8 +26,7 @@ class TinyCEFClient :
     public CefLifeSpanHandler,
     public CefRenderHandler,
     public CefLoadHandler,
-    public CefDisplayHandler,
-    public CefRequestHandler
+    public CefDisplayHandler
 {
 public:
     TinyCEFClient(int width, int height, int slot_id);
@@ -42,7 +39,6 @@ public:
     virtual CefRefPtr<CefRenderHandler> GetRenderHandler() override { return this; }
     virtual CefRefPtr<CefLoadHandler> GetLoadHandler() override { return this; }
     virtual CefRefPtr<CefDisplayHandler> GetDisplayHandler() override { return this; }
-    virtual CefRefPtr<CefRequestHandler> GetRequestHandler() override { return this; }
 
     // CefLifeSpanHandler
     virtual void OnAfterCreated(CefRefPtr<CefBrowser> browser) override;
@@ -84,21 +80,6 @@ public:
     virtual void OnAddressChange(CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame, const CefString& url) override;
     virtual void OnTitleChange(CefRefPtr<CefBrowser> browser, const CefString& title) override;
     virtual void OnFaviconURLChange(CefRefPtr<CefBrowser> browser, const std::vector<CefString>& icon_urls) override;
-
-    // CefRequestHandler
-    virtual bool OnBeforeBrowse(CefRefPtr<CefBrowser> browser,
-        CefRefPtr<CefFrame> frame,
-        CefRefPtr<CefRequest> request,
-        bool user_gesture,
-        bool is_redirect) override;
-    virtual CefRefPtr<CefResourceRequestHandler> GetResourceRequestHandler(
-        CefRefPtr<CefBrowser> browser,
-        CefRefPtr<CefFrame> frame,
-        CefRefPtr<CefRequest> request,
-        bool is_navigation,
-        bool is_download,
-        const CefString& request_initiator,
-        bool& disable_default_handling) override;
 
 private:
     int m_slot_id;

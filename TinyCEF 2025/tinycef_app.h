@@ -13,13 +13,6 @@
 #include "include/cef_v8.h"
 #include "include/cef_process_message.h"
 
-void DetectUBlockExtensionID(const std::string& cache_root, const std::string& dll_dir);
-void ForceRedetectUBlockID(const std::string& cache_root, const std::string& dll_dir);
-void TinyCEF_SetExtensionContext(CefRefPtr<CefRequestContext> ctx);
-CefRefPtr<CefRequestContext> TinyCEF_GetExtensionContext();
-
-extern std::string g_ublock_extension_id;
-extern std::string g_ublock_extension_id_source;
 extern std::string g_extension_dir;
 
 class TinyCEFApp :
