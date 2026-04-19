@@ -1,28 +1,36 @@
 [ - Changelog - ] Date/Hour format: DD/MM/YYYY 24H (GMT -3)
 *C++ code 100% made by Claude Sonnet 4.5 -> 4.6, 
-GPT-5.2, Gemini 3 (Until 1.16.1) and Z.AI (V2.00+)*
+GPT-5.2, Gemini 3 (Until 1.16.1) and Z.AI GLM-5-Turbo (V2.00+).*
 
-Current version: TinyCEF V2.01.6 Beta [CEF 145.0.27]
+Current version: TinyCEF V2.02.0 RC [CEF 145.0.27]
+
+TinyCEF V2.02.0 [CEF 145.0.27] - 19/04/2026 17:22
+- Every single failed trial to parse uBlock settings page
+was removed. uBlock-wise, TinyCEF is in the same state
+now as it was in V1.16.1. No new attempt will be done in
+the near future.
+- Some typos corrected in all files.
+
 TinyCEF V2.01.6 [CEF 145.0.27] - 16/04/2026 05:31
--Context corrections
+- Context corrections
 
 TinyCEF V2.01.5 [CEF 145.0.27] - 12/04/2026 03:29
--Test version
+- Test version
 
 TinyCEF V2.01.4 [CEF 145.0.27] - 12/04/2026 09:52
--Implemented CefRequestHandler, to unblock uBlock page
+- Implemented CefRequestHandler, to unblock uBlock page
 
 TinyCEF V2.01.4 [CEF 145.0.27] - 12/04/2026 02:15
--New uBlock URL get and open method, i think we're getting there
+- New uBlock URL get and open method, i think we're getting there
 
 TinyCEF V2.00.0 [CEF 145.0.27] - 11/04/2026 09:34
--HUGE refactor needed, because the older TinyCEF structure
+- HUGE refactor needed, because the older TinyCEF structure
 limited the Browser creation, making multi-tab impossible;
--New attempt at making uBlock page work.
+- New attempt at making uBlock page work.
 
 TinyCEF V1.16.1 [CEF 145.0.27] - 17/03/2026 14:11
--TinyCEF-SP proccess now opens in Above Normal priority;
--New framerate optimizations.
+- TinyCEF-SP process now opens in Above Normal priority;
+- New framerate optimizations.
 
 TinyCEF V1.16.0 [CEF 145.0.27] - 01/03/2026 09:33
 - Now, the CEF itself creates the "CEF" file. This prevents
