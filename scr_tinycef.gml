@@ -675,6 +675,18 @@ function tinycef_tabs_reposition_buttons()
                 // Mover para a posição correta
                 x = base_x + (pos * tab_w);
                 y = base_y;
+
+                // Reposicionar filhos (favicon e botão X)
+                if (variable_instance_exists(id, "favicon") && instance_exists(favicon))
+                {
+                    favicon.x = x + 3;
+                    favicon.y = y + 3;
+                }
+                if (variable_instance_exists(id, "myclose") && instance_exists(myclose))
+                {
+                    myclose.x = x + (sprite_width - 15);
+                    myclose.y = y + 7;
+                }
         }
 }
 
