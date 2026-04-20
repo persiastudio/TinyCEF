@@ -476,10 +476,14 @@ function tinycef_tabs_new(url, width, height, _layer, handle)
 
     show_debug_message("[TinyCEF Tab Handler] Criando aba id=" + string(tab_id) + ": " + url);
 
-    var browser_inst = instance_create_layer(BsmLeft, TCEFSpY, _layer, obj_tinycef_core, {l: handle});
+    // Passar URL via struct - GameMaker injeta essas variáveis ANTES do Create Event
+    var browser_inst = instance_create_layer(BsmLeft, TCEFSpY, _layer, obj_tinycef_core,
+    {
+        l: handle,
+        _cef_start_url: url
+    });
     with (browser_inst)
     {
-        cef_url        = url;
         visible        = false;
         my_tab_index   = tab_id;
     }
