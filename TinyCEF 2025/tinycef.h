@@ -31,7 +31,7 @@ extern "C"
     TINYCEF_API double tinycef_set_framerate(double browser_id, double fps);
     TINYCEF_API double tinycef_set_focus(double browser_id, double focused);
 
-    // URL/NavegaÃ§Ã£o
+    // URL/Navegação
     TINYCEF_API double tinycef_load_url(double browser_id, const char* url);
     TINYCEF_API const char* tinycef_get_url(double browser_id);
     TINYCEF_API const char* tinycef_get_title(double browser_id);

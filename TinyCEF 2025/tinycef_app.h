@@ -6,12 +6,19 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
-#include <Windows.h>
+#include <string>
 #include "include/cef_app.h"
 #include "include/cef_browser_process_handler.h"
 #include "include/cef_render_process_handler.h"
 #include "include/cef_v8.h"
 #include "include/cef_process_message.h"
+#include <cef_browser.h>
+#include <cef_command_line.h>
+#include <internal/cef_string.h>
+#include <cef_frame.h>
+#include <internal/cef_ptr.h>
+#include <cef_scheme.h>
+#include <cef_base.h>
 
 extern std::string g_extension_dir;
 

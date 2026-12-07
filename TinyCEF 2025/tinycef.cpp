@@ -11,17 +11,28 @@
 #include <atomic>
 #include <functional>
 #include <mutex>
-#include <shlobj.h>
 #include "tinycef.h"
 #include "tinycef_slots.h"
 #include "tinycef_app.h"
 #include "tinycef_client.h"
 #include "tinycef_bridge.h"
+#include "tinycef_paths.h"
 #include "include/cef_app.h"
 #include "include/cef_browser.h"
-#include "include/cef_command_line.h"
 #include "include/cef_task.h"
-#include "include/cef_request_context.h"
+#include <cstdarg>
+#include <cstdio>
+#include <cef_base.h>
+#include <string.h>
+#include <cstdint>
+#include <utility>
+#include <cef_frame.h>
+#include <internal/cef_ptr.h>
+#include <internal/cef_string.h>
+#include <internal/cef_types.h>
+#include <internal/cef_types_wrappers.h>
+#include <internal/cef_string_wrappers.h>
+#include <internal/cef_win.h>
 
 static void DebugLog(const char* message)
 {
@@ -39,18 +50,30 @@ static void DebugLogFormat(const char* format, ...)
     DebugLog(buffer);
 }
 
-static std::string GetLocalAppDataPath()
+// libcef.dll is delay-loaded (/DELAYLOAD:libcef.dll). It must be loaded from the
+// TinyCEF root folder in LocalAppData BEFORE the first CEF call, because it is no
+// longer located next to TinyCEF.dll / the game executable.
+static bool LoadCefRuntime(const std::wstring& root)
 {
-    char path[MAX_PATH];
-    HRESULT hr = SHGetFolderPathA(nullptr, CSIDL_LOCAL_APPDATA, nullptr, SHGFP_TYPE_CURRENT, path);
-    if (FAILED(hr)) return "";
-    return std::string(path);
-}
+    if (GetModuleHandleW(L"libcef.dll"))
+        return true; // already loaded
 
-static void EnsureDirectoryExists(const std::string& dir)
-{
-    if (dir.empty()) return;
-    CreateDirectoryA(dir.c_str(), nullptr);
+    std::wstring libcef = root + L"\\libcef.dll";
+    if (!TinyCEFPaths::FileExists(libcef))
+    {
+        DebugLog("[TinyCEF] tinycef_init - ERRO: libcef.dll não encontrada na pasta do TinyCEF!");
+        return false;
+    }
+
+    // LOAD_WITH_ALTERED_SEARCH_PATH makes the loader resolve libcef's own
+    // dependencies (chrome_elf.dll, etc.) from the TinyCEF folder.
+    HMODULE h = LoadLibraryExW(libcef.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+    if (!h)
+    {
+        DebugLogFormat("[TinyCEF] tinycef_init - ERRO: LoadLibrary(libcef.dll) falhou (%lu)", GetLastError());
+        return false;
+    }
+    return true;
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -59,9 +82,8 @@ static void EnsureDirectoryExists(const std::string& dir)
 std::mutex g_state_mutex;
 std::atomic<bool> g_cef_initialized(false);
 std::atomic<bool> g_lmb_down(false);
-static std::string g_dll_dir;
 static std::string g_locale = "pt-BR";
-static std::string g_user_data_path;
+static std::wstring g_root_dir; // %LOCALAPPDATA%\\TinyBox_OS\\App Box\\TinyCEF
 
 // Slot array
 BrowserSlot g_slots[TINYCEF_MAX_BROWSERS];
@@ -124,37 +146,37 @@ extern "C"
             return 1.0;
         }
 
-        char dllPath[MAX_PATH];
-        HMODULE hModule = NULL;
-
-        if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-            (LPCSTR)&tinycef_init, &hModule))
+        // Todos os arquivos do TinyCEF ficam em:
+        //   %LOCALAPPDATA%\TinyBox_OS\App Box\TinyCEF
+        // (apenas a TinyCEF.dll fica ao lado do executável do jogo)
+        g_root_dir = TinyCEFPaths::Root();
+        if (g_root_dir.empty())
         {
-            GetModuleFileNameA(hModule, dllPath, MAX_PATH);
-        }
-        else
-        {
-            hModule = GetModuleHandleA("TinyCEF.dll");
-            if (hModule)
-                GetModuleFileNameA(hModule, dllPath, MAX_PATH);
-            else
-            {
-                DebugLog("[TinyCEF] tinycef_init - ERRO: DLL não encontrada!");
-                return 0.0;
-            }
+            DebugLog("[TinyCEF] tinycef_init - ERRO: Não foi possível obter LocalAppData.");
+            return 0.0;
         }
 
-        g_dll_dir = dllPath;
-        size_t lastSlash = g_dll_dir.find_last_of("\\/");
-        if (lastSlash != std::string::npos)
-            g_dll_dir = g_dll_dir.substr(0, lastSlash);
+        if (!TinyCEFPaths::DirExists(g_root_dir))
+        {
+            DebugLog("[TinyCEF] tinycef_init - ERRO: Pasta do TinyCEF não encontrada em LocalAppData!");
+            return 0.0;
+        }
 
-        std::string subprocPath = g_dll_dir + "\\TinyCEF-SP.exe";
-        DWORD attrs = GetFileAttributesA(subprocPath.c_str());
-        if (attrs == INVALID_FILE_ATTRIBUTES)
+        std::wstring subprocPath = g_root_dir + L"\\TinyCEF-SP.exe";
+        if (!TinyCEFPaths::FileExists(subprocPath))
         {
             DebugLog("[TinyCEF] tinycef_init - ERRO: TinyCEF-SP.exe não encontrado!");
+            return 0.0;
+        }
+
+        // Precisa ser carregada antes de qualquer chamada ao CEF
+        if (!LoadCefRuntime(g_root_dir))
+            return 0.0;
+
+        std::wstring cachePath = TinyCEFPaths::Cache();
+        if (!TinyCEFPaths::EnsureDir(cachePath))
+        {
+            DebugLog("[TinyCEF] tinycef_init - ERRO: Não foi possível criar a pasta de cache.");
             return 0.0;
         }
 
@@ -166,22 +188,14 @@ extern "C"
         settings.external_message_pump = false;
         settings.log_severity = LOGSEVERITY_DISABLE;
 
-        CefString(&settings.browser_subprocess_path).FromString(subprocPath);
-        std::string appdata = GetLocalAppDataPath();
-        if (appdata.empty())
-        {
-            DebugLog("[TinyCEF] tinycef_init - ERRO: Não foi possível obter LocalAppData.");
-            return 0.0;
-        }
+        // Arquivos do CEF (pak, icudtl.dat, locales...) vêm da pasta do TinyCEF
+        CefString(&settings.browser_subprocess_path).FromWString(subprocPath);
+        CefString(&settings.resources_dir_path).FromWString(g_root_dir);
+        CefString(&settings.locales_dir_path).FromWString(g_root_dir + L"\\locales");
 
-        std::string cacheRoot = appdata + "\\TinyBox_OS\\TinyCEF";
-        std::string cachePath = cacheRoot + "\\cache";
-        EnsureDirectoryExists(cacheRoot);
-        EnsureDirectoryExists(cachePath);
-
-        g_user_data_path = cacheRoot;
-        CefString(&settings.cache_path).FromString(cachePath);
-        CefString(&settings.root_cache_path).FromString(cachePath);
+        // Cache em ...\TinyCEF\Cache
+        CefString(&settings.cache_path).FromWString(cachePath);
+        CefString(&settings.root_cache_path).FromWString(cachePath);
         CefString(&settings.locale).FromString(g_locale);
 
         CefRefPtr<TinyCEFApp> app = new TinyCEFApp();
@@ -197,8 +211,8 @@ extern "C"
         TinyCEFBridge_InitAll();
 
         // Criar o lock file
-        std::string lockPath = appdata + "\\TinyBox_OS\\TinyCEF\\CEF";
-        HANDLE hFile = CreateFileA(lockPath.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        std::wstring lockPath = g_root_dir + L"\\CEF";
+        HANDLE hFile = CreateFileW(lockPath.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
         if (hFile != INVALID_HANDLE_VALUE) CloseHandle(hFile);
 
         DebugLog("[TinyCEF] tinycef_init - CEF runtime inicializado! (multi-browser v2.0)");
@@ -848,9 +862,9 @@ extern "C"
         g_cef_initialized = false;
 
         // Deletar lock file
-        std::string appdata_sd = GetLocalAppDataPath();
-        std::string lockPath_sd = appdata_sd + "\\TinyBox_OS\\TinyCEF\\CEF";
-        DeleteFileA(lockPath_sd.c_str());
+        std::wstring root_sd = TinyCEFPaths::Root();
+        if (!root_sd.empty())
+            DeleteFileW((root_sd + L"\\CEF").c_str());
 
         DebugLog("[TinyCEF] tinycef_shutdown - Shutdown completo");
         return 1.0;

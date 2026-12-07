@@ -28,6 +28,7 @@
     <ClInclude Include="tinycef.h" />
     <ClInclude Include="tinycef_app.h" />
     <ClInclude Include="tinycef_bridge.h" />
+    <ClInclude Include="tinycef_paths.h" />
     <ClInclude Include="tinycef_client.h" />
     <ClInclude Include="tinycef_slots.h" />
   </ItemGroup>
@@ -115,7 +116,8 @@
       <SubSystem>Console</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <AdditionalLibraryDirectories>E:\Área de Trabalho\cef_binary_142.0.14+gceaf578+chromium-142.0.7444.163_windows32\Release;E:\Área de Trabalho\cef_binary_142.0.14+gceaf578+chromium-142.0.7444.163_windows32\build32\libcef_dll_wrapper\Release;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <AdditionalDependencies>libcef.lib;libcef_dll_wrapper.lib;d3d11.lib;dxgi.lib;d3dcompiler.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <DelayLoadDLLs>libcef.dll</DelayLoadDLLs>
+      <AdditionalDependencies>delayimp.lib;libcef.lib;libcef_dll_wrapper.lib;d3d11.lib;dxgi.lib;d3dcompiler.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
@@ -142,12 +144,14 @@
       <AdditionalIncludeDirectories>E:\Área de Trabalho\CEF\include;E:\Área de Trabalho\CEF;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <LanguageStandard_C>stdclatest</LanguageStandard_C>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <AdditionalLibraryDirectories>E:\Área de Trabalho\CEF\Release;E:\Área de Trabalho\CEF\libcef_dll_wrapper\Release;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <AdditionalDependencies>libcef.lib;libcef_dll_wrapper.lib;d3d11.lib;dxgi.lib;d3dcompiler.lib;user32.lib;gdi32.lib;ole32.lib;shell32.lib;advapi32.lib;winmm.lib;dbghelp.lib;version.lib;Shlwapi.lib;ws2_32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <DelayLoadDLLs>libcef.dll</DelayLoadDLLs>
+      <AdditionalDependencies>delayimp.lib;libcef.lib;libcef_dll_wrapper.lib;d3d11.lib;dxgi.lib;d3dcompiler.lib;user32.lib;gdi32.lib;ole32.lib;shell32.lib;advapi32.lib;winmm.lib;dbghelp.lib;version.lib;Shlwapi.lib;ws2_32.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

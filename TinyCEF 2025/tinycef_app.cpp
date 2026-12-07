@@ -1,28 +1,34 @@
 ﻿// tinycef_app.cpp
 #include "tinycef_app.h"
+#include "tinycef_paths.h"
 #include "include/cef_command_line.h"
 #include "include/cef_v8.h"
-#include "include/wrapper/cef_helpers.h"
 #include <string>
-#include <fstream>
-#include <sstream>
-#include <vector>
-#include <algorithm>
+#include <cstdarg>
+#include <cstdio>
 #include <Windows.h>
-#include <shlobj.h>
-#include <shlwapi.h>
-#include <stdio.h>
+#include <cef_browser.h>
+#include <cef_browser_process_handler.h>
+#include <cef_frame.h>
+#include <cef_process_message.h>
+#include <cef_render_process_handler.h>
+#include <cef_scheme.h>
+#include <internal/cef_ptr.h>
+#include <internal/cef_string.h>
+#include <internal/cef_types.h>
+#include <base/cef_scoped_refptr.h>
+#include <internal/cef_string_wrappers.h>
 
 #pragma comment(lib, "shlwapi.lib")
 
-// ═══════════════════════════════════════════════════════════════
+// ===============================================================
 // Globals compartilhados
-// ═══════════════════════════════════════════════════════════════
+// ===============================================================
 std::string g_extension_dir = "";
 
-// ═══════════════════════════════════════════════════════════════
+// ===============================================================
 // Helpers de logging (single-line)
-// ═══════════════════════════════════════════════════════════════
+// ===============================================================
 static void LogDebug(const char* msg)
 {
     OutputDebugStringA(msg);
@@ -39,93 +45,9 @@ static void LogDebugFormat(const char* format, ...)
     LogDebug(buffer);
 }
 
-static void LogDebugString(const std::string& msg)
-{
-    OutputDebugStringA(msg.c_str());
-    OutputDebugStringA("\n");
-}
-
-// ═══════════════════════════════════════════════════════════════
-// Funções auxiliares
-// ═══════════════════════════════════════════════════════════════
-static std::string GetTinyCEFDirectory()
-{
-    char dllPath[MAX_PATH];
-    HMODULE hModule = NULL;
-
-    if (GetModuleHandleExA(
-        GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-        (LPCSTR)&GetTinyCEFDirectory,
-        &hModule))
-    {
-        GetModuleFileNameA(hModule, dllPath, MAX_PATH);
-    }
-    else
-    {
-        hModule = GetModuleHandleA("TinyCEF.dll");
-        if (hModule)
-        {
-            GetModuleFileNameA(hModule, dllPath, MAX_PATH);
-        }
-        else
-        {
-            GetModuleFileNameA(NULL, dllPath, MAX_PATH);
-        }
-    }
-
-    std::string path = dllPath;
-    size_t lastSlash = path.find_last_of("\\/");
-    if (lastSlash != std::string::npos)
-    {
-        return path.substr(0, lastSlash);
-    }
-
-    return "";
-}
-
-static std::string GetLocalAppDataPath()
-{
-    char path[MAX_PATH];
-    HRESULT hr = SHGetFolderPathA(nullptr, CSIDL_LOCAL_APPDATA, nullptr, SHGFP_TYPE_CURRENT, path);
-    if (FAILED(hr)) return "";
-    return std::string(path);
-}
-
-static bool CopyDirectoryRecursive(const std::string& source, const std::string& dest)
-{
-    CreateDirectoryA(dest.c_str(), nullptr);
-
-    std::string searchPath = source + "\\*";
-    WIN32_FIND_DATAA findData;
-    HANDLE hFind = FindFirstFileA(searchPath.c_str(), &findData);
-
-    if (hFind == INVALID_HANDLE_VALUE) return false;
-
-    do
-    {
-        std::string fileName = findData.cFileName;
-        if (fileName == "." || fileName == "..") continue;
-
-        std::string sourcePath = source + "\\" + fileName;
-        std::string destPath = dest + "\\" + fileName;
-
-        if (findData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
-        {
-            CopyDirectoryRecursive(sourcePath, destPath);
-        }
-        else
-        {
-            CopyFileA(sourcePath.c_str(), destPath.c_str(), FALSE);
-        }
-    } while (FindNextFileA(hFind, &findData));
-
-    FindClose(hFind);
-    return true;
-}
-
-// ═══════════════════════════════════════════════════════════════
+// ===============================================================
 // TinyCEFApp
-// ═══════════════════════════════════════════════════════════════
+// ===============================================================
 void TinyCEFApp::OnRegisterCustomSchemes(CefRawPtr<CefSchemeRegistrar> registrar)
 {
     registrar->AddCustomScheme("chrome-extension",
@@ -148,14 +70,14 @@ void TinyCEFApp::OnBeforeCommandLineProcessing(
     command_line->AppendSwitch("disable-threaded-scrolling");
 
     // ============================================================
-    // USER DATA DIR - Forçar o CEF a usar nosso diretório
+    // USER DATA DIR - forcar o CEF a usar a pasta Cache do TinyCEF
+    //   %LOCALAPPDATA%\TinyBox_OS\App Box\TinyCEF\Cache
     // ============================================================
-    std::string _appdata = GetLocalAppDataPath();
-    if (!_appdata.empty())
+    std::wstring cacheDir = TinyCEFPaths::Cache();
+    if (!cacheDir.empty())
     {
-        std::string userDataDir = _appdata + "\\TinyBox_OS\\TinyCEF";
-        command_line->AppendSwitchWithValue("user-data-dir", userDataDir);
-        LogDebugFormat("[TinyCEF] user-data-dir: %s", userDataDir.c_str());
+        command_line->AppendSwitchWithValue("user-data-dir", CefString(cacheDir));
+        LogDebugFormat("[TinyCEF] user-data-dir: %s", TinyCEFPaths::ToUtf8(cacheDir).c_str());
     }
 
     // Detectar se somos o processo principal do browser
@@ -163,66 +85,29 @@ void TinyCEFApp::OnBeforeCommandLineProcessing(
     bool is_browser_process = procType.empty();
 
     // ============================================================
-    // EXTENSION SETUP - CÓPIA PARA LOCALAPPDATA (só no processo browser)
+    // EXTENSION SETUP - carregada direto da pasta do TinyCEF
+    //   %LOCALAPPDATA%\TinyBox_OS\App Box\TinyCEF\extensions\ublock
+    // (so no processo browser)
     // ============================================================
     if (is_browser_process)
     {
-        std::string dll_dir = GetTinyCEFDirectory();
-        std::string extension_source = dll_dir + "\\extensions\\ublock";
-        std::string appdata = GetLocalAppDataPath();
-        std::string extension_dest = appdata + "\\TinyBox_OS\\TinyCEF\\extensions\\ublock";
+        std::wstring extension_dir = TinyCEFPaths::Root() + L"\\extensions\\ublock";
+        std::string extension_dir_utf8 = TinyCEFPaths::ToUtf8(extension_dir);
 
-        LogDebugFormat("[TinyCEF] Source extension: %s", extension_source.c_str());
-        LogDebugFormat("[TinyCEF] Dest extension: %s", extension_dest.c_str());
+        LogDebugFormat("[TinyCEF] Extension dir: %s", extension_dir_utf8.c_str());
 
-        DWORD attrs = GetFileAttributesA(extension_source.c_str());
-        if (attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_DIRECTORY))
+        if (TinyCEFPaths::FileExists(extension_dir + L"\\manifest.json"))
         {
-            std::string manifest_dest = extension_dest + "\\manifest.json";
-            DWORD manifest_attrs = GetFileAttributesA(manifest_dest.c_str());
+            command_line->AppendSwitchWithValue("load-extension", CefString(extension_dir));
+            command_line->AppendSwitchWithValue("disable-extensions-except", CefString(extension_dir));
 
-            if (manifest_attrs == INVALID_FILE_ATTRIBUTES)
-            {
-                LogDebug("[TinyCEF] Copying extension to LocalAppData...");
+            g_extension_dir = extension_dir_utf8;
 
-                std::string dest_parent = appdata + "\\TinyBox_OS\\TinyCEF\\extensions";
-                CreateDirectoryA((appdata + "\\TinyBox_OS").c_str(), nullptr);
-                CreateDirectoryA((appdata + "\\TinyBox_OS\\TinyCEF").c_str(), nullptr);
-                CreateDirectoryA(dest_parent.c_str(), nullptr);
-
-                if (CopyDirectoryRecursive(extension_source, extension_dest))
-                {
-                    LogDebug("[TinyCEF] Extension copied successfully");
-                }
-                else
-                {
-                    LogDebug("[TinyCEF] WARNING: Failed to copy extension");
-                }
-            }
-            else
-            {
-                LogDebug("[TinyCEF] Extension already exists in LocalAppData");
-            }
-
-            manifest_attrs = GetFileAttributesA(manifest_dest.c_str());
-            if (manifest_attrs != INVALID_FILE_ATTRIBUTES)
-            {
-                command_line->AppendSwitchWithValue("load-extension", extension_dest);
-                command_line->AppendSwitchWithValue("disable-extensions-except", extension_dest);
-
-                g_extension_dir = extension_dest;
-
-                LogDebugFormat("[TinyCEF] Loading extension from: %s", extension_dest.c_str());
-                LogDebug("[TinyCEF] Extension loaded successfully");
-            }
-            else
-            {
-                LogDebug("[TinyCEF] WARNING: Extension not found after copy");
-            }
+            LogDebug("[TinyCEF] Extension loaded successfully");
         }
         else
         {
-            LogDebug("[TinyCEF] WARNING: Source extension directory not found");
+            LogDebug("[TinyCEF] WARNING: Extension not found in TinyCEF folder");
         }
     } // is_browser_process
 
@@ -233,7 +118,7 @@ void TinyCEFApp::OnBeforeCommandLineProcessing(
     command_line->AppendSwitch("disable-extensions-http-throttling");
     command_line->AppendSwitch("allow-file-access-from-files");
 
-    // FLAGS PARA EXTENSÕES
+    // FLAGS PARA EXTENSOES
     command_line->AppendSwitch("allow-chrome-scheme");
     command_line->AppendSwitchWithValue("extensions-install-verification", "bootstrap");
     command_line->AppendSwitch("enable-extensions");
@@ -279,18 +164,15 @@ CefRefPtr<CefRenderProcessHandler> TinyCEFApp::GetRenderProcessHandler()
 }
 
 void TinyCEFApp::OnWebKitInitialized()
-{
-}
+{}
 
 void TinyCEFApp::OnContextCreated(CefRefPtr<CefBrowser> browser,
     CefRefPtr<CefFrame> frame, CefRefPtr<CefV8Context> context)
-{
-}
+{}
 
 void TinyCEFApp::OnContextReleased(CefRefPtr<CefBrowser> browser,
     CefRefPtr<CefFrame> frame, CefRefPtr<CefV8Context> context)
-{
-}
+{}
 
 bool TinyCEFApp::OnProcessMessageReceived(CefRefPtr<CefBrowser> browser,
     const CefRefPtr<CefFrame> frame,
