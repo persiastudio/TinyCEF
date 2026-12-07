@@ -126,6 +126,7 @@
       <AdditionalIncludeDirectories>E:\Área de Trabalho\CEF\include;E:\Área de Trabalho\CEF;..\TinyCEF 2025;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <LanguageStandard_C>stdclatest</LanguageStandard_C>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
