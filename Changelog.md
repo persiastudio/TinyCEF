@@ -1,8 +1,14 @@
 [ - Changelog - ] Date/Hour format: DD/MM/YYYY 24H (GMT -3)
-**C++ code 100% made by Claude Sonnet 4.5 -> 4.6, 
-GPT-5.2, Gemini 3 (Until 1.16.1) and Z.AI GLM-5-Turbo (V2.00+).**
+*C++ code 100% made by Claude Sonnet 4.5, 4.6 & 5.5
+GPT-5.2, Gemini 3 (Until 1.16.1) and Z.AI GLM-5-Turbo (V2.00+).*
 
-Current version: TinyCEF V2.02.0 RC [CEF 145.0.27]
+Current version: TinyCEF V2.03.0 [CEF 158.0.7]
+
+TinyCEF V2.03.0 [CEF 158.0.7] - 07/12/2026 00:23
+-Updated CEF to 158.0.7 (Chromium 158.0.8127.108)
+
+TinyCEF V2.02.1 [CEF 145.0.27] - 06/12/2026 23:35
+- Paths have been adapted to work with the new 
 
 TinyCEF V2.02.0 [CEF 145.0.27] - 19/04/2026 17:22
 - Every single failed trial to parse uBlock settings page
